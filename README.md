@@ -1,10 +1,10 @@
 <img align="right" alt="logo" width="100" height="100" src="public/icon.png">
 
-# [slidershim](https://github.com/4yn/slidershim)
+# [slidershim](https://github.com/CrispyButtermilkChickenSalad/slidershim)
 
 Software adapter for various Chunithm slider controllers with a built-in Brokenithm web controller. Has support for keyboard/gamepad output and LED lighting. Requires Windows 8 or later.
 
-[Download link](https://github.com/4yn/slidershim/releases/latest) | [Demo Video (Brokestalgia)](https://youtu.be/1PEtBP3cOew) | [UMIGURI setup instructions](https://user-images.githubusercontent.com/8877057/175786037-c0c3238b-5032-4d69-833c-5fb147d85734.mp4)
+[Fork releases](https://github.com/CrispyButtermilkChickenSalad/slidershim/releases) | [Upstream releases](https://github.com/4yn/slidershim/releases) | [Demo Video (Brokestalgia)](https://youtu.be/1PEtBP3cOew) | [UMIGURI setup instructions](https://user-images.githubusercontent.com/8877057/175786037-c0c3238b-5032-4d69-833c-5fb147d85734.mp4)
 
 > Starting 0.2.0, there are reports that windows defender may block this software. You may need to disable windows defender the first time you run slidershim. If you are not comfortable with this, you can [download an older version here](https://github.com/4yn/slidershim/releases/tag/v0.1.4) that is known to be OK with windows defender.
 
@@ -12,6 +12,9 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 
 ## Changelog
 
+- v0.6.2 Openithm pre-release
+  - Add original Teensy Openithm reactive and UMIGURI slider lighting.
+  - Original upstream firmware supports serial lighting; installed firmware and hardware compatibility are not yet verified.
 - v0.6.1
   - Fix timer speed toggle for reactive layout and umgr WS
 - v0.6.0
@@ -76,7 +79,7 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 
 ## Setup Instructions
 
-1. [Download here](https://github.com/4yn/slidershim/releases/latest)
+1. [Download from this fork](https://github.com/CrispyButtermilkChickenSalad/slidershim/releases) (the Openithm build is a pre-release).
 2. Run the msi installer (recommended for first run) or extract zip to any location you like.
 3. Run `slidershim.exe`.
 4. Pick your input device, output method and preferred lighting.
@@ -160,7 +163,7 @@ Voltex layout disables air tower, Neardayo layout enables air tower.
 <details>
 <summary><strong>My controller is not recognised</strong></summary>
 
-- slidershim supports the GAMO2 Tasoller, Yuancon Laverita v2 and ZhouSensor 大四 / Yubideck controllers on HID firmware.
+- slidershim supports the GAMO2 Tasoller, Yuancon Laverita, ZhouSensor 大四 / Yubideck controllers on HID firmware, and the original Teensy Openithm for native keyboard input and serial lighting.
   - If you are using a Tasoller controller, make sure it has the correct HID firmware installed.
   - If your hardware controller is not one of these, it will not work.
 - If you have a device that communicates using serial protocol, chances are it will work with the "Slider over Serial" option

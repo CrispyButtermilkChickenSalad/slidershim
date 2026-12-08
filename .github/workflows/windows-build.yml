@@ -1,0 +1,42 @@
+name: Windows build
+
+on:
+  push:
+    branches:
+      - crispybuttermilkchickensalad-openithm-lighting-support
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    env:
+      RUSTC_BOOTSTRAP: "1"
+      NODE_OPTIONS: --no-experimental-fetch
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+      - name: Install dependencies
+        run: |
+          corepack enable
+          yarn install --frozen-lockfile
+          rustup toolchain install 1.85.1 --profile minimal
+          rustup default 1.85.1
+      - name: Check frontend
+        run: yarn check
+      - name: Build Windows installer
+        run: yarn tauri build --bundles msi
+      - name: Package portable executable
+        run: Compress-Archive -Path src-tauri/target/release/slidershim.exe, src-tauri/README.txt -DestinationPath slidershim-v0.6.2-openithm.1.zip
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: slidershim-windows
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/bundle/msi/*.msi
+            slidershim-v0.6.2-openithm.1.zip
