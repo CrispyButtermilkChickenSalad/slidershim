@@ -104,6 +104,44 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
    2. Or scan the generated "Broknenithm QR" to get a list of clickable links and save some typing.
 5. (Optional) Add the webpage to home screen and/or enable guided access to avoid accidentally exiting the web controller.
 
+### Openithm (original Teensy) Setup
+
+This mode is for the original [Yona-W/OpeNITHM](https://github.com/Yona-W/OpeNITHM) Teensy board, not Chu Pico. **SliderShim needs this new adapter; upstream Teensy firmware already supports serial lighting and does not need a new protocol or a flash.** The firmware currently installed on your controller must still be checked against upstream; a Teensy USB ID or COM port alone cannot identify its firmware.
+
+1. Close the Openithm configuration utility and any serial monitors using the controller.
+2. Select **Openithm (original Teensy, native keyboard)** as Input Device, set **Openithm LED Port** to **COM8** (or your controller's actual port), and start with brightness **63** out of 255.
+3. Leave **Output Mode: None**. The Teensy supplies USB NKRO keyboard input directly to the game. SliderShim deliberately disables emulation in this mode to avoid duplicate input and keyboard feedback loops.
+4. For touch-reactive lighting, select **Reactive, 16-Zone**, choose the colors, then **Apply**. The preview observes the original firmware's bottom/top keyboard pairs. Both 16-sensor (single/double press) and 32-sensor firmware use these pairs.
+5. For game-driven lighting, select **UMIGURI Websocket**, keep port **7124**, and **Apply**. In UMIGURI's LED controller settings, connect to **`ws://127.0.0.1:7124/`**. SliderShim receives the game's key/divider colors and forwards them over COM8. Allow firewall access if Windows prompts. UMIGURI's server is unchanged and binds all network interfaces; use it only on a trusted network.
+6. Configure the game's keyboard bindings to match the Teensy's native layout. Do not select SliderShim's UMIGURI keyboard output to remap it: the original firmware differs from that layout at the rightmost bottom key and air keys.
+
+The native ground layout, left to right, is:
+
+```text
+Top:    1 Q 2 W 3 E 4 R 5 T 6 Y 7 U 8 I
+Bottom: A Z S X D C F V G B H N J M K ,
+```
+
+Discrete air-sensor firmware uses `/ . ' ; ] [` from bottom to top; analog air firmware instead sends Home/Page Up/Page Down/End events directly to the game. The observer does not reconstruct analog height. Reactive lighting reads Windows keyboard state, so an ordinary keyboard can also trigger it, non-US layouts or custom firmware mappings may differ, and inaccessible desktop keyboard state can prevent observation. UMIGURI lighting does not depend on that observer. Slider LEDs are supported; upstream serial lighting does not control air-tower LEDs.
+
+**LED Mode: None** leaves COM8 unopened and lets the firmware use its own reactive lighting. On quitting/changing away from Openithm, the serial connection closes and firmware falls back when its watchdog expires. No calibration, EEPROM/configuration, or reset commands are sent. Hardware and installed-firmware compatibility have not been validated; do not flash just to try this adapter.
+
+#### Teensy LED wire protocol
+
+Verified against upstream commit [`89e9a43f7484e8949cd31bbff79c32f21ea3ec1d`](https://github.com/Yona-W/OpeNITHM/tree/89e9a43f7484e8949cd31bbff79c32f21ea3ec1d/Firmware/OpeNITHM), specifically `OpeNITHM.ino`, `SerialProcessor`, `SerialLeds`, and `USBOutput`:
+
+- USB serial at **115200**, with exactly **100 bytes** per message: `AA AA`, 96 RGB bytes (32 pixels), then two zero padding bytes. There is no checksum, byte escaping, or serial touch-input stream.
+- SliderShim's 31 left-to-right interleaved key/divider RGB pixels are reversed into payload pixels 0-30. Pixel 31 is unused/black. Firmware reads key `i` from pixel `30 - 2*i` and divider `i` from pixel `29 - 2*i`. Firmware handles its own physical strip reversal.
+- Brightness is applied to RGB channels in SliderShim; no brightness command is sent. The firmware's own brightness limit still applies.
+- Frames refresh roughly every **20 ms**, including unchanged colors. Upstream's fallback uses **300 loop iterations**, not a reliable five-second timer despite its comment. The keepalive interval needs hardware confirmation.
+- A failed/partial write is logged and transmission stops until **Apply**. Since upstream cannot resynchronize a misaligned stream, reconnect the USB controller before retrying after a partial write.
+
+#### Optional game serial lighting
+
+The existing **LED Mode: Serial** is a separate arcade-slider-protocol *input*, not the Openithm LED protocol. If your game setup already exposes that stream, connect it to a virtual serial pair (for example game COM4 -> SliderShim COM5 using com0com), choose COM5 for LED Serial Port, and keep COM8 exclusively for Openithm output. SliderShim translates the received lighting state into the Teensy frame above. Do not connect an arcade serial stream directly to COM8.
+
+This optional path does not supply arcade slider input, install game hooks, or establish compatibility with a particular game dump. It has not been tested with a game; use native keyboard input and reactive lighting or UMIGURI first.
+
 ## Output Layouts
 
 ![layouts](./res/layouts/layout.png)
