@@ -4,7 +4,7 @@
 
 Software adapter for various Chunithm slider controllers with a built-in Brokenithm web controller. Has support for keyboard/gamepad output and LED lighting. Requires Windows 8 or later.
 
-[Fork releases](https://github.com/CrispyButtermilkChickenSalad/slidershim/releases) | [Upstream releases](https://github.com/4yn/slidershim/releases) | [Demo Video (Brokestalgia)](https://youtu.be/1PEtBP3cOew) | [UMIGURI setup instructions](https://user-images.githubusercontent.com/8877057/175786037-c0c3238b-5032-4d69-833c-5fb147d85734.mp4)
+[Download v0.6.3](https://github.com/CrispyButtermilkChickenSalad/slidershim/releases/tag/v0.6.3) | [Fork releases](https://github.com/CrispyButtermilkChickenSalad/slidershim/releases) | [Upstream releases](https://github.com/4yn/slidershim/releases) | [Demo Video (Brokestalgia)](https://youtu.be/1PEtBP3cOew) | [UMIGURI setup instructions](https://user-images.githubusercontent.com/8877057/175786037-c0c3238b-5032-4d69-833c-5fb147d85734.mp4)
 
 > Starting 0.2.0, there are reports that windows defender may block this software. You may need to disable windows defender the first time you run slidershim. If you are not comfortable with this, you can [download an older version here](https://github.com/4yn/slidershim/releases/tag/v0.1.4) that is known to be OK with windows defender.
 
@@ -12,11 +12,11 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 
 ## Changelog
 
-- v0.6.3 Openithm pre-release
+- v0.6.3
   - Add an optional correction for controllers that display red as blue and green as red.
 - v0.6.2 Openithm pre-release
   - Add original Teensy Openithm reactive and UMIGURI slider lighting.
-  - Original upstream firmware supports serial lighting; installed firmware and hardware compatibility are not yet verified.
+  - Original upstream firmware supports serial lighting; installed firmware and other hardware configurations remain unverified.
 - v0.6.1
   - Fix timer speed toggle for reactive layout and umgr WS
 - v0.6.0
@@ -81,7 +81,7 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 
 ## Setup Instructions
 
-1. [Download from this fork](https://github.com/CrispyButtermilkChickenSalad/slidershim/releases) (the Openithm build is a pre-release).
+1. [Download v0.6.3 from this fork](https://github.com/CrispyButtermilkChickenSalad/slidershim/releases/tag/v0.6.3).
 2. Run the msi installer (recommended for first run) or extract zip to any location you like.
 3. Run `slidershim.exe`.
 4. Pick your input device, output method and preferred lighting.
@@ -131,7 +131,7 @@ Bottom: A Z S X D C F V G B H N J M K ,
 
 Discrete air-sensor firmware uses `/ . ' ; ] [` from bottom to top; analog air firmware instead sends Home/Page Up/Page Down/End events directly to the game. The observer does not reconstruct analog height. Reactive lighting reads Windows keyboard state, so an ordinary keyboard can also trigger it, non-US layouts or custom firmware mappings may differ, and inaccessible desktop keyboard state can prevent observation. UMIGURI lighting does not depend on that observer. Slider LEDs are supported; upstream serial lighting does not control air-tower LEDs.
 
-**LED Mode: None** leaves COM8 unopened and lets the firmware use its own reactive lighting. On quitting/changing away from Openithm, the serial connection closes and firmware falls back when its watchdog expires. No calibration, EEPROM/configuration, or reset commands are sent. Hardware and installed-firmware compatibility have not been validated; do not flash just to try this adapter.
+**LED Mode: None** leaves COM8 unopened and lets the firmware use its own reactive lighting. On quitting/changing away from Openithm, the serial connection closes and firmware falls back when its watchdog expires. No calibration, EEPROM/configuration, or reset commands are sent. Lighting and color correction were reported working on one controller; installed firmware and other hardware configurations remain unverified. Do not flash just to try this adapter.
 
 #### Teensy LED wire protocol
 
