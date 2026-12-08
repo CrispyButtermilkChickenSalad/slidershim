@@ -33,6 +33,10 @@ pub enum DeviceMode {
     port: String,
     brightness: u8,
   },
+  Openithm {
+    port: String,
+    brightness: u8,
+  },
 }
 
 impl DeviceMode {
@@ -66,6 +70,10 @@ impl DeviceMode {
       "diva" => DeviceMode::DivaSlider {
         port: v["divaSerialPort"].as_str()?.to_string(),
         brightness: u8::try_from(v["divaBrightness"].as_i64()?).ok()?,
+      },
+      "openithm" => DeviceMode::Openithm {
+        port: v["openithmSerialPort"].as_str()?.trim().to_string(),
+        brightness: u8::try_from(v["openithmBrightness"].as_i64()?).ok()?,
       },
       "brokenithm" => DeviceMode::Brokenithm {
         spec: match v["disableAirStrings"].as_bool()? {

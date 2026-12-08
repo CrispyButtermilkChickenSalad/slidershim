@@ -13,6 +13,8 @@
   let disableAirStrings = false;
   let divaSerialPort = "COM1";
   let divaBrightness = 63;
+  let openithmSerialPort = "COM8";
+  let openithmBrightness = 63;
   let brokenithmPort = 1606;
   let keyboardSensitivity = 20;
   let keyboardDirectInput = false;
@@ -31,6 +33,7 @@
   let dirty = false;
 
   function markDirty() {
+    if (deviceMode === "openithm") outputMode = "none";
     dirty = true;
   }
 
@@ -70,6 +73,8 @@
       disableAirStrings = payload.disableAirStrings || false;
       divaSerialPort = payload.divaSerialPort || "COM1";
       divaBrightness = payload.divaBrightness || 63;
+      openithmSerialPort = payload.openithmSerialPort || "COM8";
+      openithmBrightness = payload.openithmBrightness === undefined ? 63 : payload.openithmBrightness;
       brokenithmPort = payload.brokenithmPort || 1606;
       keyboardSensitivity = payload.keyboardSensitivity || 20;
       keyboardDirectInput = payload.keyboardDirectInput || false;
@@ -129,6 +134,8 @@
         disableAirStrings,
         divaSerialPort,
         divaBrightness,
+        openithmSerialPort,
+        openithmBrightness,
         brokenithmPort,
         keyboardSensitivity,
         keyboardDirectInput,
@@ -200,6 +207,7 @@
           <option value="yubideck">大四 / Yubideck, HID Firmware 1.0</option>
           <option value="yubideck-three">大四 / Yubideck, HID Firmware 3.0</option>
           <option value="diva">Slider over Serial</option>
+          <option value="openithm">Openithm (original Teensy, native keyboard)</option>
           <option value="brokenithm">Brokenithm</option>
           <option value="brokenithm-led">Brokenithm + Led</option>
           <option value="brokenithm-nostalgia">Brokestalgia (28k)</option>
@@ -297,10 +305,33 @@
       </div>
     {/if}
 
+    {#if deviceMode === "openithm"}
+      <div class="row">
+        <div class="label">Openithm LED Port</div>
+        <div class="input">
+          <input type="text" bind:value={openithmSerialPort} on:change={markDirty} />
+        </div>
+      </div>
+      <div class="row">
+        <div class="label">Brightness</div>
+        <div class="input">
+          <input type="number" min="0" max="255" step="1" bind:value={openithmBrightness} on:change={markDirty} />
+        </div>
+      </div>
+      <div class="row">
+        <div class="label" />
+        <div class="input comment">
+          Native USB keyboard input passes directly to the game. Select Reactive or UMIGURI Websocket lighting.
+          Reactive lighting observes the upstream keyboard layout (other keyboards can also trigger it).
+          LED Mode None leaves firmware lighting in control. Serial LED input must use a separate virtual port.
+        </div>
+      </div>
+    {/if}
+
     <div class="row">
       <div class="label">Output Mode</div>
       <div class="input">
-        <select bind:value={outputMode} on:change={markDirty}>
+        <select bind:value={outputMode} on:change={markDirty} disabled={deviceMode === "openithm"}>
           <option value="none">None</option>
           <option value="kb-32-tasoller"
             >Keyboard 32-zone, Tasoller Layout</option

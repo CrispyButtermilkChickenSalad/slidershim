@@ -4,7 +4,10 @@ use std::sync::{atomic::Ordering, Arc};
 
 use crate::{
   config::Config,
-  device::{brokenithm::BrokenithmJob, config::DeviceMode, diva::DivaSliderJob, hid::HidJob},
+  device::{
+    brokenithm::BrokenithmJob, config::DeviceMode, diva::DivaSliderJob, hid::HidJob,
+    openithm::OpenithmJob,
+  },
   lighting::{config::LightsMode, lighting::LightsJob, umgr_websocket::UmgrWebsocketJob},
   output::{config::OutputMode, output::OutputJob},
   shared::{
@@ -78,9 +81,28 @@ impl Context {
           None,
           None,
         ),
+        DeviceMode::Openithm { port, brightness } => (
+          {
+            let timer = LoopTimer::new();
+            timers.push(("d", timer.fork()));
+            Some(ThreadWorker::new(
+              "openithm",
+              OpenithmJob::new(
+                &state,
+                port,
+                *brightness,
+                !matches!(config.lights_mode, LightsMode::None),
+              ),
+              timer,
+            ))
+          },
+          None,
+          None,
+        ),
       };
-    let output_worker = match &config.output_mode {
-      OutputMode::None => None,
+    let output_worker = match (&config.device_mode, &config.output_mode) {
+      (DeviceMode::Openithm { .. }, _) => None,
+      (_, OutputMode::None) => None,
       _ => {
         let timer = LoopTimer::new();
         timers.push(("o", timer.fork()));
