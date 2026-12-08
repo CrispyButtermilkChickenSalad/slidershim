@@ -36,6 +36,7 @@ pub enum DeviceMode {
   Openithm {
     port: String,
     brightness: u8,
+    correct_colors: bool,
   },
 }
 
@@ -74,6 +75,10 @@ impl DeviceMode {
       "openithm" => DeviceMode::Openithm {
         port: v["openithmSerialPort"].as_str()?.trim().to_string(),
         brightness: u8::try_from(v["openithmBrightness"].as_i64()?).ok()?,
+        correct_colors: match v.get("openithmCorrectColors") {
+          None => false,
+          Some(value) => value.as_bool()?,
+        },
       },
       "brokenithm" => DeviceMode::Brokenithm {
         spec: match v["disableAirStrings"].as_bool()? {

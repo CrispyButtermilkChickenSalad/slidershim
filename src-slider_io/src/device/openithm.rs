@@ -11,16 +11,24 @@ pub struct OpenithmJob {
   state: SliderState,
   port: String,
   brightness: u8,
+  correct_colors: bool,
   lights_enabled: bool,
   serial_port: Option<COMPort>,
 }
 
 impl OpenithmJob {
-  pub fn new(state: &SliderState, port: &str, brightness: u8, lights_enabled: bool) -> Self {
+  pub fn new(
+    state: &SliderState,
+    port: &str,
+    brightness: u8,
+    correct_colors: bool,
+    lights_enabled: bool,
+  ) -> Self {
     Self {
       state: state.clone(),
       port: port.to_string(),
       brightness,
+      correct_colors,
       lights_enabled,
       serial_port: None,
     }
@@ -61,7 +69,7 @@ impl ThreadJob for OpenithmJob {
     if let Some(port) = self.serial_port.as_mut() {
       let frame = {
         let mut lights = self.state.lights.lock();
-        let frame = led_frame(&lights.ground, self.brightness);
+        let frame = led_frame(&lights.ground, self.brightness, self.correct_colors);
         lights.dirty = false;
         frame
       };

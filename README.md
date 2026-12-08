@@ -12,6 +12,8 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 
 ## Changelog
 
+- v0.6.3 Openithm pre-release
+  - Add an optional correction for controllers that display red as blue and green as red.
 - v0.6.2 Openithm pre-release
   - Add original Teensy Openithm reactive and UMIGURI slider lighting.
   - Original upstream firmware supports serial lighting; installed firmware and hardware compatibility are not yet verified.
@@ -118,6 +120,8 @@ This mode is for the original [Yona-W/OpeNITHM](https://github.com/Yona-W/OpeNIT
 5. For game-driven lighting, select **UMIGURI Websocket**, keep port **7124**, and **Apply**. In UMIGURI's LED controller settings, connect to **`ws://127.0.0.1:7124/`**. SliderShim receives the game's key/divider colors and forwards them over COM8. Allow firewall access if Windows prompts. UMIGURI's server is unchanged and binds all network interfaces; use it only on a trusted network.
 6. Configure the game's keyboard bindings to match the Teensy's native layout. Do not select SliderShim's UMIGURI keyboard output to remap it: the original firmware differs from that layout at the rightmost bottom key and air keys.
 
+If red appears blue and green appears red, enable **Color correction** and click **Apply**. The option swaps serial RGB channels only for Openithm output, and defaults off for existing configurations. Check red, green, blue and white with Reactive mode before checking UMIGURI; your firmware's LED type and channel order may differ.
+
 The native ground layout, left to right, is:
 
 ```text
@@ -136,6 +140,7 @@ Verified against upstream commit [`89e9a43f7484e8949cd31bbff79c32f21ea3ec1d`](ht
 - USB serial at **115200**, with exactly **100 bytes** per message: `AA AA`, 96 RGB bytes (32 pixels), then two zero padding bytes. There is no checksum, byte escaping, or serial touch-input stream.
 - SliderShim's 31 left-to-right interleaved key/divider RGB pixels are reversed into payload pixels 0-30. Pixel 31 is unused/black. Firmware reads key `i` from pixel `30 - 2*i` and divider `i` from pixel `29 - 2*i`. Firmware handles its own physical strip reversal.
 - Brightness is applied to RGB channels in SliderShim; no brightness command is sent. The firmware's own brightness limit still applies.
+- The optional color correction changes each outgoing RGB triplet to BRG to compensate for the reported LED channel rotation; it does not alter the UMIGURI receiver or other devices.
 - Frames refresh roughly every **20 ms**, including unchanged colors. Upstream's fallback uses **300 loop iterations**, not a reliable five-second timer despite its comment. The keepalive interval needs hardware confirmation.
 - A failed/partial write is logged and transmission stops until **Apply**. Since upstream cannot resynchronize a misaligned stream, reconnect the USB controller before retrying after a partial write.
 

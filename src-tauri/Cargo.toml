@@ -1,6 +1,6 @@
 [package]
 name = "slidershim"
-version = "0.6.2"
+version = "0.6.3"
 description = "slidershim"
 authors = ["4yn"]
 license = ""

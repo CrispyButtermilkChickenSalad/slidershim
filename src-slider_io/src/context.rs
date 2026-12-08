@@ -81,7 +81,7 @@ impl Context {
           None,
           None,
         ),
-        DeviceMode::Openithm { port, brightness } => (
+        DeviceMode::Openithm { port, brightness, correct_colors } => (
           {
             let timer = LoopTimer::new();
             timers.push(("d", timer.fork()));
@@ -91,6 +91,7 @@ impl Context {
                 &state,
                 port,
                 *brightness,
+                *correct_colors,
                 !matches!(config.lights_mode, LightsMode::None),
               ),
               timer,

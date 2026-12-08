@@ -29,10 +29,21 @@ jobs:
         run: yarn check
         env:
           NODE_OPTIONS: --no-experimental-fetch
+      - name: Test Openithm protocol
+        run: |
+          rustc --edition 2021 --test src-slider_io/src/device/openithm_protocol.rs -o openithm-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./openithm-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build Windows installer
         run: yarn tauri build --bundles msi
+      - name: Test backend using the application dependency lock
+        run: |
+          Copy-Item src-tauri/Cargo.lock src-slider_io/Cargo.lock -Force
+          cargo test --manifest-path src-slider_io/Cargo.toml --lib
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package portable executable
-        run: Compress-Archive -Path src-tauri/target/release/slidershim.exe, src-tauri/README.txt -DestinationPath slidershim-v0.6.2-openithm.1.zip
+        run: Compress-Archive -Path src-tauri/target/release/slidershim.exe, src-tauri/README.txt -DestinationPath slidershim-v0.6.3-openithm.1.zip
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -40,4 +51,4 @@ jobs:
           if-no-files-found: error
           path: |
             src-tauri/target/release/bundle/msi/*.msi
-            slidershim-v0.6.2-openithm.1.zip
+            slidershim-v0.6.3-openithm.1.zip

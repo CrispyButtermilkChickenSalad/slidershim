@@ -31,7 +31,7 @@ mod tests {
     value["openithmBrightness"] = 0.into();
     let config = Config::from_str(&value.to_string()).unwrap();
     assert!(matches!(&config.device_mode,
-      DeviceMode::Openithm { port, brightness: 0 } if port == "COM8"));
+      DeviceMode::Openithm { port, brightness: 0, correct_colors: false } if port == "COM8"));
     assert!(Config::from_str(&config.raw).is_some());
     assert!(Config::from_str(&Config::default().raw).is_some());
   }
@@ -43,8 +43,23 @@ mod tests {
       value["openithmBrightness"] = brightness.into();
       assert!(Config::from_str(&value.to_string()).is_none());
     }
+
     let mut value = openithm_config();
     value["openithmSerialPort"] = " ".into();
+    assert!(Config::from_str(&value.to_string()).is_none());
+  }
+
+  #[test]
+  fn openithm_color_correction_defaults_off_and_round_trips() {
+    let mut value = openithm_config();
+    value.as_object_mut().unwrap().remove("openithmCorrectColors");
+    let legacy = Config::from_str(&value.to_string()).unwrap();
+    assert!(matches!(legacy.device_mode, DeviceMode::Openithm { correct_colors: false, .. }));
+    value["openithmCorrectColors"] = true.into();
+    let updated = Config::from_str(&value.to_string()).unwrap();
+    assert!(matches!(updated.device_mode, DeviceMode::Openithm { correct_colors: true, .. }));
+    assert!(Config::from_str(&updated.raw).is_some());
+    value["openithmCorrectColors"] = "yes".into();
     assert!(Config::from_str(&value.to_string()).is_none());
   }
 
@@ -122,6 +137,7 @@ impl Config {
       "divaBrightness": 63,
       "openithmSerialPort": "COM8",
       "openithmBrightness": 63,
+      "openithmCorrectColors": false,
       "brokenithmPort": 1606,
       "keyboardSensitivity": 20,
       "keyboardDirectInput": false,

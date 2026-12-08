@@ -15,6 +15,7 @@
   let divaBrightness = 63;
   let openithmSerialPort = "COM8";
   let openithmBrightness = 63;
+  let openithmCorrectColors = false;
   let brokenithmPort = 1606;
   let keyboardSensitivity = 20;
   let keyboardDirectInput = false;
@@ -75,6 +76,7 @@
       divaBrightness = payload.divaBrightness || 63;
       openithmSerialPort = payload.openithmSerialPort || "COM8";
       openithmBrightness = payload.openithmBrightness === undefined ? 63 : payload.openithmBrightness;
+      openithmCorrectColors = payload.openithmCorrectColors === true;
       brokenithmPort = payload.brokenithmPort || 1606;
       keyboardSensitivity = payload.keyboardSensitivity || 20;
       keyboardDirectInput = payload.keyboardDirectInput || false;
@@ -136,6 +138,7 @@
         divaBrightness,
         openithmSerialPort,
         openithmBrightness,
+        openithmCorrectColors,
         brokenithmPort,
         keyboardSensitivity,
         keyboardDirectInput,
@@ -316,6 +319,15 @@
         <div class="label">Brightness</div>
         <div class="input">
           <input type="number" min="0" max="255" step="1" bind:value={openithmBrightness} on:change={markDirty} />
+        </div>
+      </div>
+      <div class="row">
+        <div class="label">Color correction</div>
+        <div class="input">
+          <label>
+            <input type="checkbox" bind:checked={openithmCorrectColors} on:change={markDirty} />
+            Fix red appearing blue and green appearing red
+          </label>
         </div>
       </div>
       <div class="row">
