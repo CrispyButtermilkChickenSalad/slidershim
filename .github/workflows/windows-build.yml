@@ -14,7 +14,6 @@ jobs:
     runs-on: windows-2022
     env:
       RUSTC_BOOTSTRAP: "1"
-      NODE_OPTIONS: --no-experimental-fetch
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,6 +27,8 @@ jobs:
           rustup default 1.85.1
       - name: Check frontend
         run: yarn check
+        env:
+          NODE_OPTIONS: --no-experimental-fetch
       - name: Build Windows installer
         run: yarn tauri build --bundles msi
       - name: Package portable executable
