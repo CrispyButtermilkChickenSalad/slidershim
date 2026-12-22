@@ -45,6 +45,7 @@ impl Context {
 
     let mut state = SliderState::new();
     state.use_external_air = config.air_hid;
+    state.air_key_codes = config.air_key_codes;
     state.gate.lock().block();
     let mut timers = vec![];
     let input_control_worker = Some(AsyncHaltableWorker::new(
@@ -171,9 +172,6 @@ impl Context {
       timers,
     }
 
-    impl Drop for Context {
-      fn drop(&mut self) { self.state.gate.lock().clear(); }
-    }
   }
 
   pub fn clone_state(&self) -> SliderState {
@@ -188,4 +186,8 @@ impl Context {
       .collect::<Vec<String>>()
       .join(" ")
   }
+}
+
+impl Drop for Context {
+  fn drop(&mut self) { self.state.gate.lock().clear(); }
 }

@@ -25,5 +25,5 @@ pub mod manager;
 
 pub use config::Config;
 pub use manager::Manager;
-pub use output::keyboard::run_guardian;
+pub use output::run_guardian;
 pub use system::{get_brokenithm_qr_path, get_log_file_path, list_ips};

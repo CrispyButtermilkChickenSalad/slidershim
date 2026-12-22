@@ -131,6 +131,7 @@ pub struct SliderState {
   pub gate: Arc<Mutex<InputGate>>,
   pub external_air: Arc<Mutex<AirInput>>,
   pub use_external_air: bool,
+  pub air_key_codes: [usize; 6],
 }
 
 impl SliderState {
@@ -142,6 +143,7 @@ impl SliderState {
       gate: Arc::new(Mutex::new(InputGate::default())),
       external_air: Arc::new(Mutex::new(AirInput::default())),
       use_external_air: false,
+      air_key_codes: [0xbf, 0xbe, 0xde, 0xba, 0xdd, 0xdb],
     }
   }
 
@@ -176,6 +178,7 @@ impl Clone for SliderState {
       gate: Arc::clone(&self.gate),
       external_air: Arc::clone(&self.external_air),
       use_external_air: self.use_external_air,
+      air_key_codes: self.air_key_codes,
     }
   }
 }

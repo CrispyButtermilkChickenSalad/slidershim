@@ -34,6 +34,7 @@
   let airVendorId = 0x2341;
   let airProductId = 0x8037;
   let airSerialNumber = "";
+  let airKeyCodesText = "191,190,222,186,221,219";
   let airsliderLauncherPath = "";
   type GameProfile = { name: string; executablePath: string; launchPath: string };
   let gameProfiles: GameProfile[] = [];
@@ -118,6 +119,7 @@
       airVendorId = payload.airVendorId === undefined ? 0x2341 : payload.airVendorId;
       airProductId = payload.airProductId === undefined ? 0x8037 : payload.airProductId;
       airSerialNumber = payload.airSerialNumber || "";
+      airKeyCodesText = (payload.airKeyCodes || [191,190,222,186,221,219]).join(",");
       airsliderLauncherPath = payload.airsliderLauncherPath || "";
       gameProfiles = payload.gameProfiles || [];
     });
@@ -183,6 +185,7 @@
         airVendorId,
         airProductId,
         airSerialNumber,
+        airKeyCodes: airKeyCodesText.split(",").map(Number),
         airsliderLauncherPath,
         gameProfiles,
       });
@@ -293,6 +296,10 @@
       </div></div>
       <div class="row"><div class="label">Air USB serial</div><div class="input">
         <input aria-label="Air controller USB serial number" type="text" bind:value={airSerialNumber} on:change={markDirty} />
+      </div></div>
+      <div class="row"><div class="label">Air key codes</div><div class="input">
+        <input aria-label="Six air virtual key codes in report order (comma-separated decimal)"
+          bind:value={airKeyCodesText} on:change={markDirty} />
       </div></div>
       <div class="row"><div class="label" /><div class="input comment">
         {inputStatus?.airConnected ? "Air reports connected." : "No current air reports."}

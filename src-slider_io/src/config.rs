@@ -18,6 +18,7 @@ pub struct Config {
   pub air_vendor_id: u16,
   pub air_product_id: u16,
   pub air_serial: String,
+  pub air_key_codes: [usize; 6],
   pub airslider_launcher: String,
 }
 
@@ -152,6 +153,20 @@ impl Config {
         Some(value) => u16::try_from(value.as_u64()?).ok()?,
       },
       air_serial: v.get("airSerialNumber").and_then(Value::as_str).unwrap_or("").to_string(),
+      air_key_codes: match v.get("airKeyCodes") {
+        None => [0xbf, 0xbe, 0xde, 0xba, 0xdd, 0xdb],
+        Some(value) => {
+          let codes = value.as_array()?;
+          if codes.len() != 6 { warn!("Air key mapping requires six virtual keys"); return None; }
+          let mut keys = [0; 6];
+          for (key, value) in keys.iter_mut().zip(codes) {
+            let code = value.as_u64()?;
+            if code == 0 || code > 255 { warn!("Invalid air virtual key"); return None; }
+            *key = code as usize;
+          }
+          keys
+        }
+      },
       airslider_launcher: v.get("airsliderLauncherPath").and_then(Value::as_str).unwrap_or("").to_string(),
     };
     if !config.airslider_launcher.is_empty() && !valid_executable_path(&config.airslider_launcher) {

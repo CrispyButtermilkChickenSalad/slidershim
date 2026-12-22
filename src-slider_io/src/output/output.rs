@@ -47,7 +47,9 @@ impl AsyncJob for OutputJob {
         direct_input,
       } => {
         self.sensitivity = sensitivity;
-        self.handler = Some(Box::new(KeyboardOutput::new(layout.clone(), direct_input)));
+        self.handler = Some(Box::new(KeyboardOutput::new_with_air_keys(
+          layout, direct_input,
+          if self.state.use_external_air { Some(self.state.air_key_codes) } else { None })));
         self.timer = interval(Duration::from_micros(polling.to_t_u64()));
 
         true
@@ -126,45 +128,45 @@ impl AsyncJob for OutputJob {
 
     true
   }
+}
 
-  #[cfg(test)]
-  mod tests {
-    use super::*;
-    use crate::output::config::{KeyboardLayout, PollingRate};
-    use std::sync::{Arc, Mutex};
-    struct Recorder(Arc<Mutex<Vec<Vec<bool>>>>);
-    impl OutputHandler for Recorder {
-      fn tick(&mut self, input: &Vec<bool>) -> bool {
-        self.0.lock().unwrap().push(input.clone()); true
-      }
-      fn reset(&mut self) { self.0.lock().unwrap().push(vec![false; 41]); }
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use crate::output::config::{KeyboardLayout, PollingRate};
+  use std::sync::{Arc, Mutex};
+  struct Recorder(Arc<Mutex<Vec<Vec<bool>>>>);
+  impl OutputHandler for Recorder {
+    fn tick(&mut self, input: &Vec<bool>) -> bool {
+      self.0.lock().unwrap().push(input.clone()); true
     }
-    #[tokio::test]
-    async fn disabled_keyboard_never_emits_and_stop_releases_held_slider_and_air() {
-      let mut state = SliderState::new();
-      state.use_external_air = true;
-      state.input.lock().ground[0] = 255;
-      state.external_air.lock().update([1; 6], Instant::now());
-      let events = Arc::new(Mutex::new(vec![]));
-      let mode = OutputMode::Keyboard { layout: KeyboardLayout::Tasoller,
-        polling: PollingRate::Hundred, sensitivity: 20, direct_input: false };
-      let mut job = OutputJob::new(&state, &mode);
-      job.timer = interval(Duration::from_millis(1));
-      job.handler = Some(Box::new(Recorder(events.clone())));
-      job.sensitivity = 20;
-      job.tick().await;
-      assert!(events.lock().unwrap().is_empty());
-      state.gate.lock().start_test(Instant::now());
-      job.tick().await;
-      assert!(events.lock().unwrap()[0][0]);
-      assert!(events.lock().unwrap()[0][32..38].iter().all(|value| *value));
-      state.gate.lock().stop_test();
-      job.tick().await;
-      assert!(events.lock().unwrap().last().unwrap().iter().all(|value| !*value));
-      let count = events.lock().unwrap().len();
-      job.tick().await;
-      assert_eq!(events.lock().unwrap().len(), count);
-    }
+    fn reset(&mut self) { self.0.lock().unwrap().push(vec![false; 41]); }
+  }
+  #[tokio::test]
+  async fn disabled_keyboard_never_emits_and_stop_releases_held_slider_and_air() {
+    let mut state = SliderState::new();
+    state.use_external_air = true;
+    state.input.lock().ground[0] = 255;
+    state.external_air.lock().update([1; 6], Instant::now());
+    let events = Arc::new(Mutex::new(vec![]));
+    let mode = OutputMode::Keyboard { layout: KeyboardLayout::Tasoller,
+      polling: PollingRate::Hundred, sensitivity: 20, direct_input: false };
+    let mut job = OutputJob::new(&state, &mode);
+    job.timer = interval(Duration::from_millis(1));
+    job.handler = Some(Box::new(Recorder(events.clone())));
+    job.sensitivity = 20;
+    job.tick().await;
+    assert!(events.lock().unwrap().is_empty());
+    state.gate.lock().start_test(Instant::now());
+    job.tick().await;
+    assert!(events.lock().unwrap()[0][0]);
+    assert!(events.lock().unwrap()[0][32..38].iter().all(|value| *value));
+    state.gate.lock().stop_test();
+    job.tick().await;
+    assert!(events.lock().unwrap().last().unwrap().iter().all(|value| !*value));
+    let count = events.lock().unwrap().len();
+    job.tick().await;
+    assert_eq!(events.lock().unwrap().len(), count);
   }
 }
 

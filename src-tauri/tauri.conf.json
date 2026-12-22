@@ -22,7 +22,8 @@
         "icons/icon.ico"
       ],
       "resources": [
-        "./README.txt"
+        "./README.txt",
+        "../THIRD_PARTY_NOTICES.txt"
       ],
       "externalBin": [],
       "copyright": "© 4yn 2022",

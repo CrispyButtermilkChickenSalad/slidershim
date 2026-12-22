@@ -94,7 +94,7 @@ fn main() {
   let args: Vec<String> = std::env::args().collect();
   if args.get(1).map(String::as_str) == Some("--input-guardian") {
     let result = match (args.get(2), args.get(3)) {
-      (Some(layout), Some(direct)) => slider_io::run_guardian(layout, direct),
+      (Some(layout), Some(direct)) => slider_io::run_guardian(layout, direct, args.get(4).map(String::as_str)),
       _ => Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "guardian arguments missing")),
     };
     if let Err(error) = result { eprintln!("Keyboard guardian failed: {}", error); std::process::exit(1); }

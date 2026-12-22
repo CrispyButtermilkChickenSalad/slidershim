@@ -149,15 +149,19 @@ pub struct KeyboardOutput {
 
 struct KeyGuardian { input: Option<ChildStdin>, child: Child }
 impl KeyGuardian {
-  fn start(layout: KeyboardLayout, direct: bool) -> io::Result<Self> {
+  fn start(layout: KeyboardLayout, direct: bool, air_keys: Option<[usize; 6]>) -> io::Result<Self> {
     let index = match layout {
       KeyboardLayout::Tasoller => 0, KeyboardLayout::Yuancon => 1,
       KeyboardLayout::Umiguri => 2, KeyboardLayout::TasollerHalf => 3,
       KeyboardLayout::EightK => 4, KeyboardLayout::SixK => 5,
       KeyboardLayout::FourK => 6, KeyboardLayout::Voltex => 7, KeyboardLayout::Neardayo => 8,
     };
-    let mut child = Command::new(std::env::current_exe()?)
-      .args(["--input-guardian", &index.to_string(), if direct { "true" } else { "false" }])
+    let mut command = Command::new(std::env::current_exe()?);
+    command.args(["--input-guardian", &index.to_string(), if direct { "true" } else { "false" }]);
+    if let Some(keys) = air_keys {
+      command.arg(keys.iter().map(usize::to_string).collect::<Vec<_>>().join(","));
+    }
+    let mut child = command
       .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
       .creation_flags(0x08000000).spawn()?;
     let mut ready = [0];
@@ -188,7 +192,7 @@ impl Drop for KeyGuardian {
   }
 }
 
-pub fn run_guardian(layout: &str, direct: &str) -> io::Result<()> {
+pub fn run_guardian(layout: &str, direct: &str, air_keys: Option<&str>) -> io::Result<()> {
   let layout = match layout {
     "0" => KeyboardLayout::Tasoller, "1" => KeyboardLayout::Yuancon,
     "2" => KeyboardLayout::Umiguri, "3" => KeyboardLayout::TasollerHalf,
@@ -196,7 +200,20 @@ pub fn run_guardian(layout: &str, direct: &str) -> io::Result<()> {
     "6" => KeyboardLayout::FourK, "7" => KeyboardLayout::Voltex, "8" => KeyboardLayout::Neardayo,
     _ => return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid guardian layout")),
   };
-  let mut output = KeyboardOutput::new_inner(layout, direct == "true", false);
+  let air_keys = match air_keys {
+    None => None,
+    Some(keys) => {
+      let parsed: Vec<usize> = keys.split(',').map(str::parse).collect::<Result<_, _>>()
+        .map_err(|error| io::Error::new(io::ErrorKind::InvalidInput, error))?;
+      if parsed.len() != 6 || parsed.iter().any(|key| *key == 0 || *key > 255) {
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid guardian air keys"));
+      }
+      let mut keys = [0; 6];
+      keys.copy_from_slice(&parsed);
+      Some(keys)
+    }
+  };
+  let mut output = KeyboardOutput::new_inner(layout, direct == "true", false, air_keys);
   let mut input = io::stdin().lock();
   io::stdout().write_all(&[u8::from(direct != "true" || output.direct_input)])?;
   io::stdout().flush()?;
@@ -218,19 +235,6 @@ fn read_owned_keys<R: Read>(input: &mut R, keys: &mut [bool; 41]) -> io::Result<
         Err(error) => return Err(error),
       }
 
-      #[cfg(test)]
-      mod tests {
-        use super::*;
-        #[test]
-        fn guardian_retains_ownership_when_parent_dies_mid_snapshot() {
-          let mut reports = vec![1; 41];
-          reports.extend([0; 5]);
-          let mut keys = [false; 41];
-          read_owned_keys(&mut io::Cursor::new(reports), &mut keys).unwrap();
-          assert!(keys[..5].iter().all(|key| !*key));
-          assert!(keys[5..].iter().all(|key| *key));
-        }
-      }
     }
   }
 }
@@ -240,11 +244,15 @@ unsafe impl Send for KeyboardOutput {}
 
 impl KeyboardOutput {
   pub fn new(layout: KeyboardLayout, direct_input: bool) -> Self {
-    Self::new_inner(layout, direct_input, true)
+    Self::new_with_air_keys(layout, direct_input, None)
   }
 
-  fn new_inner(layout: KeyboardLayout, direct_input: bool, guardian_required: bool) -> Self {
-    let kb_map = match layout {
+  pub fn new_with_air_keys(layout: KeyboardLayout, direct_input: bool, air_keys: Option<[usize; 6]>) -> Self {
+    Self::new_inner(layout, direct_input, true, air_keys)
+  }
+
+  fn new_inner(layout: KeyboardLayout, direct_input: bool, guardian_required: bool, air_keys: Option<[usize; 6]>) -> Self {
+    let mut kb_map = *match layout {
       KeyboardLayout::Tasoller => &TASOLLER_KB_MAP,
       KeyboardLayout::Yuancon => &YUANCON_KB_MAP,
       KeyboardLayout::Umiguri => &UMIGURI_KB_MAP,
@@ -255,6 +263,7 @@ impl KeyboardOutput {
       KeyboardLayout::Voltex => &VOLTEX_KB_MAP,
       KeyboardLayout::Neardayo => &VOLTEX_KB_MAP_NEARDAYO,
     };
+    if let Some(keys) = air_keys { kb_map[32..38].copy_from_slice(&keys); }
 
     let mut input_to_key_idx = [0 as usize; 41];
     let mut key_idx_to_keycode = [0 as u16; 41];
@@ -293,7 +302,7 @@ impl KeyboardOutput {
     };
     let direct_input = interception_handle.is_some();
     let guardian = if guardian_required {
-      match KeyGuardian::start(layout, direct_input) {
+      match KeyGuardian::start(layout, direct_input, air_keys) {
         Ok(guardian) => Some(guardian),
         Err(error) => { error!("Cannot start keyboard release guardian; output disabled: {}", error); None }
       }
@@ -442,17 +451,17 @@ impl KeyboardOutput {
             }
           }
         }
-        if changed {
-          if let Some(guardian) = self.guardian.as_mut() {
-            if let Err(error) = guardian.update(&self.last_keys) {
-              error!("Keyboard guardian acknowledgement failed: {}", error);
-              return false;
-            }
-          }
-        }
-        true
       }
     }
+    if changed {
+      if let Some(guardian) = self.guardian.as_mut() {
+        if let Err(error) = guardian.update(&self.last_keys) {
+          error!("Keyboard guardian acknowledgement failed: {}", error);
+          return false;
+        }
+      }
+    }
+    true
   }
 }
 
@@ -477,5 +486,29 @@ impl OutputHandler for KeyboardOutput {
 impl Drop for KeyboardOutput {
   fn drop(&mut self) {
     self.reset();
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  #[test]
+  fn guardian_retains_ownership_when_parent_dies_mid_snapshot() {
+    let mut reports = vec![1; 41];
+    reports.extend([0; 5]);
+    let mut keys = [false; 41];
+    read_owned_keys(&mut io::Cursor::new(reports), &mut keys).unwrap();
+    assert!(keys[..5].iter().all(|key| !*key));
+    assert!(keys[5..].iter().all(|key| *key));
+  }
+
+  #[test]
+  fn vendor_air_override_preserves_native_pro_micro_keys_and_slider_layout() {
+    let keys = [0xbf, 0xbe, 0xde, 0xba, 0xdd, 0xdb];
+    let output = KeyboardOutput::new_inner(KeyboardLayout::Tasoller, false, false, Some(keys));
+    assert_eq!(output.key_idx_to_keycode[output.input_to_idx[0]], 0x41);
+    for (index, key) in keys.iter().enumerate() {
+      assert_eq!(output.key_idx_to_keycode[output.input_to_idx[32 + index]], *key as u16);
+    }
   }
 }

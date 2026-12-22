@@ -14,6 +14,7 @@ jobs:
     runs-on: windows-2022
     env:
       RUSTC_BOOTSTRAP: "1"
+      CARGO_TARGET_DIR: ${{ github.workspace }}\src-tauri\target
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -55,13 +56,13 @@ jobs:
           if errorlevel 1 exit /b 1
           board-decoder-tests.exe
           if errorlevel 1 exit /b 1
-      - name: Build Windows installer
-        run: yarn tauri build --bundles msi
       - name: Test backend using the application dependency lock
         run: |
           Copy-Item src-tauri/Cargo.lock src-slider_io/Cargo.lock -Force
           cargo test --manifest-path src-slider_io/Cargo.toml --lib
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build Windows installer
+        run: yarn tauri build --bundles msi
       - name: Smoke test guardian without emitting keys
         run: |
           $info = New-Object System.Diagnostics.ProcessStartInfo
@@ -77,7 +78,7 @@ jobs:
           if ($process.ExitCode -ne 0) { throw "Guardian failed" }
           if ($process.StandardOutput.BaseStream.ReadByte() -ne 1) { throw "Guardian handshake missing" }
       - name: Package portable executable
-        run: Compress-Archive -Path src-tauri/target/release/slidershim.exe, src-tauri/README.txt, LICENSE.md -DestinationPath slidershim-v0.6.5.zip
+        run: Compress-Archive -Path src-tauri/target/release/slidershim.exe, src-tauri/README.txt, LICENSE.md, THIRD_PARTY_NOTICES.txt -DestinationPath slidershim-v0.6.5.zip
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
