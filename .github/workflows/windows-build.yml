@@ -27,6 +27,14 @@ jobs:
           rustup default 1.85.1
       - name: Test lighting protocols
         run: |
+          rustc --edition 2021 --test src-slider_io/src/input_gate.rs -o input-gate-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./input-gate-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustc --edition 2021 --test src-slider_io/src/air_protocol.rs -o air-report-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./air-report-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustc --edition 2021 --test src-slider_io/src/lighting/chuni_protocol.rs -o chuni-tests.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./chuni-tests.exe
