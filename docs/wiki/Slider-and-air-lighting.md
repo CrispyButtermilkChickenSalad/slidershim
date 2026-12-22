@@ -1,5 +1,17 @@
 # Slider and air lighting
 
+## Current v0.6.7 installation
+
+See [current host and firmware status](Gated-input-and-launchers) for the
+experimental ungated host and retained vendor-HID air firmware. The tested
+Reactive 16 -> Chunithm Named Pipe switch clears old colors and preserves slider
+input preview without restarting the slider. Startup handshake stalls and random
+gameplay slider-note drops remain unresolved; this is not a new stable release.
+The tested tower CDC port is now COM9; use the actual assigned port, not a
+historical example. The v0.6.4/v0.6.5 material below is retained as historical
+setup guidance; its USB-keyboard air path and gating descriptions are not the
+current installed input behavior.
+
 This fork adds **Chunithm Named Pipe** LED input in v0.6.4. It keeps the working
 slider input/output adapter and uses a separate game lighting route, without
 sharing the air controller's serial port.

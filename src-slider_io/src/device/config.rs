@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum HardwareSpec {
   TasollerOne,
   TasollerTwo,
@@ -10,14 +10,14 @@ pub enum HardwareSpec {
   YubideckThree,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum BrokenithmSpec {
   Basic,
   GroundOnly,
   Nostalgia,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum DeviceMode {
   None,
   Hardware {

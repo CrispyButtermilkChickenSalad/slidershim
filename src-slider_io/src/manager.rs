@@ -9,7 +9,6 @@ use tokio::{
   sync::{mpsc, oneshot},
 };
 use serde_json::Value;
-use std::time::Instant;
 
 use crate::{config::Config, context::Context, state::SliderState};
 
@@ -47,13 +46,20 @@ impl Manager {
             loop {
               match rx_config.recv().await {
                 Some(config) => {
-                  info!("Rebuilding context");
-                  let mut context_handle = context_cloned.lock();
-                  context_handle.take();
-
-                  let new_context = Context::new(config);
+                  let previous = context_cloned.lock().take();
+                  let new_context = match previous {
+                    Some(mut current) if current.can_update_lighting(&config) => {
+                      current.update_lighting(config).await;
+                      current
+                    }
+                    previous => {
+                      info!("Rebuilding context");
+                      drop(previous);
+                      Context::new(config)
+                    }
+                  };
                   let new_state = new_context.clone_state();
-                  context_handle.replace(new_context);
+                  context_cloned.lock().replace(new_context);
 
                   let mut state_handle = state_cloned.lock();
                   state_handle.replace(new_state);
@@ -98,14 +104,6 @@ impl Manager {
 
   pub fn input_status(&self) -> Option<Value> {
     self.try_get_state().map(|state| crate::input_control::status(&state))
-  }
-
-  pub fn start_keyboard_test(&self, expected_revision: u64) -> Result<Value, String> {
-    let state = self.try_get_state().ok_or("Hardware context is not ready")?;
-    if !state.gate.lock().start_test_if_revision(Instant::now(), expected_revision) {
-      return Err("Input state changed or control is unavailable; refresh and try again".into());
-    }
-    Ok(crate::input_control::status(&state))
   }
 
   pub fn stop_keyboard_test(&self) {

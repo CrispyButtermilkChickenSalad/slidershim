@@ -63,3 +63,7 @@ https://github.com/4yn/slidershim
   - Added 16 key keyboard layout
 - v0.1.4
   - Initial public release
+v0.6.6 restores ungated host keyboard output while retaining vendor-HID air input.
+No game or Test grant is required. Quit SliderShim to stop output; controllers
+can emit keys to any focused application. Air firmware and lighting routes are
+unchanged. The independent key-release guardian remains.

@@ -130,32 +130,8 @@ impl Context {
         ))
       }
     };
-    let (lights_worker, lights_haltable_worker) = match &config.lights_mode {
-      LightsMode::None => (None, None),
-      LightsMode::ChuniPipe => (
-        None,
-        Some(AsyncHaltableWorker::new("lights", ChuniPipeJob::new(&state))),
-      ),
-      LightsMode::UmgrWebsocket { faster, port } => (
-        None,
-        Some(AsyncHaltableWorker::new(
-          "lights",
-          UmgrWebsocketJob::new(&state, faster, port),
-        )),
-      ),
-      _ => {
-        let timer = LoopTimer::new();
-        timers.push(("l", timer.fork()));
-        (
-          Some(AsyncWorker::new(
-            "lights",
-            LightsJob::new(&state, &config.lights_mode),
-            timer,
-          )),
-          None,
-        )
-      }
-    };
+    let (lights_worker, lights_haltable_worker) =
+      Self::start_lighting(&state, &config.lights_mode, &mut timers);
 
     Self {
       state,
@@ -174,6 +150,59 @@ impl Context {
 
   }
 
+  fn start_lighting(state: &SliderState, mode: &LightsMode,
+    timers: &mut Vec<(&'static str, Arc<AtomicF64>)>)
+    -> (Option<AsyncWorker>, Option<AsyncHaltableWorker>) {
+    match mode {
+      LightsMode::None => (None, None),
+      LightsMode::ChuniPipe => (
+        None,
+        Some(AsyncHaltableWorker::new("lights", ChuniPipeJob::new(state))),
+      ),
+      LightsMode::UmgrWebsocket { faster, port } => (
+        None,
+        Some(AsyncHaltableWorker::new(
+          "lights",
+          UmgrWebsocketJob::new(state, faster, port),
+        )),
+      ),
+      _ => {
+        let timer = LoopTimer::new();
+        timers.push(("l", timer.fork()));
+        (
+          Some(AsyncWorker::new(
+            "lights",
+            LightsJob::new(state, mode),
+            timer,
+          )),
+          None,
+        )
+      }
+    }
+  }
+
+  pub fn can_update_lighting(&self, next: &Config) -> bool {
+    self.config.can_update_lighting(next)
+  }
+
+  pub async fn update_lighting(&mut self, next: Config) {
+    if let Some(worker) = self.lights_worker.take() { worker.stop().await; }
+    if let Some(worker) = self.lights_haltable_worker.take() { worker.stop().await; }
+    self.timers.retain(|(name, _)| *name != "l");
+    {
+      let mut lights = self.state.lights.lock();
+      lights.ground.fill(0);
+      lights.air_left.fill(0);
+      lights.air_right.fill(0);
+      lights.dirty = true;
+    }
+    let (worker, haltable) = Self::start_lighting(&self.state, &next.lights_mode, &mut self.timers);
+    self.lights_worker = worker;
+    self.lights_haltable_worker = haltable;
+    self.config = next;
+    info!("Lighting updated without restarting slider, output or air input");
+  }
+
   pub fn clone_state(&self) -> SliderState {
     self.state.clone()
   }
@@ -190,4 +219,79 @@ impl Context {
 
 impl Drop for Context {
   fn drop(&mut self) { self.state.gate.lock().clear(); }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use crate::shared::worker::ThreadJob;
+  use std::{sync::atomic::AtomicUsize, time::{Duration, Instant}};
+
+  struct TrackedInput(Arc<AtomicUsize>);
+  impl ThreadJob for TrackedInput {
+    fn setup(&mut self) -> bool { true }
+    fn tick(&mut self) -> bool {
+      std::thread::sleep(Duration::from_millis(1));
+      false
+    }
+  }
+  impl Drop for TrackedInput {
+    fn drop(&mut self) { self.0.fetch_add(1, Ordering::SeqCst); }
+  }
+
+  #[tokio::test]
+  async fn lighting_switch_keeps_slider_air_state_and_workers_alive() {
+    let state = SliderState::new();
+    state.input.lock().ground[0] = 255;
+    let received = Instant::now();
+    state.external_air.lock().update([1; 6], received);
+    let drops = Arc::new(AtomicUsize::new(0));
+    let config = Config {
+      raw: "{}".into(), device_mode: DeviceMode::DivaSlider { port: "COM4".into(), brightness: 63 },
+      output_mode: OutputMode::None, lights_mode: LightsMode::None, games: vec![],
+      air_hid: true, air_vendor_id: 0x2341, air_product_id: 0x8037,
+      air_serial: String::new(), air_key_codes: [190,191,186,222,219,221],
+      airslider_launcher: String::new(),
+    };
+    let mut context = Context {
+      state: state.clone(), config: config.clone(),
+      device_thread_worker: Some(ThreadWorker::new("test-slider", TrackedInput(drops.clone()), LoopTimer::new())),
+      device_async_worker: None, device_async_haltable_worker: None, output_worker: None,
+      lights_worker: None, lights_haltable_worker: None, game_watch_worker: None,
+      input_control_worker: None,
+      air_worker: Some(ThreadWorker::new("test-air", TrackedInput(drops.clone()), LoopTimer::new())),
+      timers: vec![("d", LoopTimer::new().fork())],
+    };
+    let mut next = config.clone();
+    next.lights_mode = LightsMode::Reactive {
+      faster: false, layout: crate::lighting::config::ReactiveLayout::Even { splits: 16 },
+      sensitivity: 20, color: crate::lighting::config::ColorScheme::default(),
+    };
+    assert!(context.can_update_lighting(&next));
+    context.update_lighting(next).await;
+    {
+      let mut lights = state.lights.lock();
+      lights.ground.fill(123);
+      lights.air_left.fill(45);
+      lights.air_right.fill(67);
+    }
+    next = config.clone();
+    next.lights_mode = LightsMode::ChuniPipe;
+    context.update_lighting(next).await;
+    assert!(context.lights_worker.is_none());
+    assert!(context.lights_haltable_worker.is_some());
+    assert_eq!(state.lights.lock().ground, [0; 93]);
+    assert_eq!(state.lights.lock().air_left, [0; 9]);
+    assert_eq!(state.lights.lock().air_right, [0; 9]);
+    context.update_lighting(config).await;
+    assert_eq!(drops.load(Ordering::SeqCst), 0);
+    assert!(Arc::ptr_eq(&state.input, &context.state.input));
+    assert!(Arc::ptr_eq(&state.external_air, &context.state.external_air));
+    assert_eq!(context.state.input.lock().ground[0], 255);
+    assert_eq!(context.state.external_air.lock().sensors(received), [1; 6]);
+    assert_eq!(context.timers.len(), 1);
+    assert_eq!(context.timers[0].0, "d");
+    drop(context);
+    assert_eq!(drops.load(Ordering::SeqCst), 2);
+  }
 }

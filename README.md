@@ -12,6 +12,15 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 
 ## Changelog
 
+- v0.6.7 (this fork, experimental build)
+  - Keep an existing Diva slider, keyboard output and air HID connection alive
+    when only lighting settings change; stop the old lighting reader before replacement
+    and clear its leftover colors while waiting for the new source.
+  - Reject a Serial lighting input configured to open the Diva slider's own COM port.
+- v0.6.6 (this fork)
+  - Remove game/Test keyboard gating while retaining vendor-HID air input,
+    synchronized lighting, launchers and the independent key-release guardian.
+  - Keyboard output works outside games. Quit SliderShim to stop output.
 - v0.6.5 (this fork, prerelease)
   - Default keyboard emulation off outside configured games or a deliberate
     ten-second test; release owned keys when disabled and through a crash guardian.
@@ -87,16 +96,34 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 
 ## Setup Instructions
 
+The tested v0.6.7 build is on
+[the feature branch](https://github.com/CrispyButtermilkChickenSalad/slidershim/tree/crispybuttermilkchickensalad-slider-and-air-lighting),
+not a new stable release. The hardware owner confirmed that changing Reactive 16
+to Chunithm Named Pipe clears the previous colors and preserves slider input
+preview. Startup handshake stalls and random gameplay slider-note drops remain
+unresolved; this check does not establish a fix for either. See the
+[current wiki guidance](https://github.com/CrispyButtermilkChickenSalad/slidershim/wiki/Gated-input-and-launchers).
+
 1. [Download this fork here](https://github.com/CrispyButtermilkChickenSalad/slidershim/releases)
 2. Run the msi installer (recommended for first run) or extract zip to any location you like.
 3. Run `slidershim.exe`.
 4. Pick your input device, output method and preferred lighting.
-5. For keyboard output, add the actual executable and launch paths under
-   **Configured Games**, then click **Apply**. Without a running configured game,
-   keyboard emulation is intentionally off.
-6. Use **Test keyboard output (10s)** in a safe test window, or launch a configured game.
+5. Click **Apply**. In v0.6.6 keyboard output is available immediately, without
+   a running game or a Test grant. Avoid touching the controllers with an unsafe
+   application focused.
+6. Optionally add executable and launcher paths under **Configured Games**.
+   Quit SliderShim to stop its keyboard output.
 
 ### Gated keyboard input, air capture and launchers
+
+**v0.6.6 removes the gating described below for v0.6.5.** Slider and vendor-HID
+air keyboard output remain available before launch, after game exit and with the
+window hidden. The Test/Stop controls are removed; legacy pipe `test`/`stop`
+requests return an explicit error. The `enabled` status now reports output
+availability, not game permission; device connectivity must be checked separately.
+Game detection, launchers, air freshness releases and crash key-release protection
+remain. No air firmware update is required. This change is not a confirmed fix
+for missed slider notes. Existing polling and mappings are not automatically changed.
 
 v0.6.5 gates **host-generated keyboard output**, not device power or lighting.
 The slider connection remains available for lighting and input preview. Preserve
@@ -162,6 +189,13 @@ for the control interface and acceptance checklist.
 
 ### Extra Pointers
 
+- With a Diva slider, applying only lighting changes in v0.6.7 does not restart
+  its serial handshake or keyboard/air workers. Changing device, output or air
+  settings still rebuilds the hardware context. This preserves a working
+  connection; it does not repair a handshake that was already stalled.
+- **Serial** expects the legacy serial LED-input format and opens its configured
+  port. **Chunithm Named Pipe** reads `\\.\pipe\chuni_led`; use it for separately
+  routed game slider lighting. The game retains the tower serial port.
 - Less resources are used when the configuration window is hidden.
 - Un-hide the configuration window from the system tray.
 - For gamepad output, you will need to install [ViGEmBus](https://github.com/ViGEm/ViGEmBus/releases/latest) for it to work.

@@ -22,7 +22,7 @@ pub struct Config {
   pub airslider_launcher: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct GameProfile {
   pub name: String,
@@ -46,6 +46,51 @@ pub fn valid_launch_path(path: &str) -> bool {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn diva_lighting_changes_preserve_inputs_but_other_changes_require_rebuild() {
+    let mut value: Value = serde_json::from_str(&Config::default().raw).unwrap();
+    value["deviceMode"] = "diva".into();
+    value["outputMode"] = "kb-32-tasoller".into();
+    let original = Config::from_str(&value.to_string()).unwrap();
+    value["ledMode"] = "chuni-pipe".into();
+    let pipe = Config::from_str(&value.to_string()).unwrap();
+    assert!(original.can_update_lighting(&pipe));
+    value["ledMode"] = "serial".into();
+    let serial = Config::from_str(&value.to_string()).unwrap();
+    assert!(pipe.can_update_lighting(&serial));
+    for (key, changed) in [
+      ("divaSerialPort", Value::from("COM2")),
+      ("divaBrightness", Value::from(64)),
+      ("outputPolling", Value::from("500")),
+      ("keyboardSensitivity", Value::from(21)),
+      ("airInputMode", Value::from("vendor-hid")),
+      ("airKeyCodes", serde_json::json!([190,191,186,222,219,221])),
+    ] {
+      let mut changed_value = value.clone();
+      changed_value[key] = changed;
+      let changed = Config::from_str(&changed_value.to_string()).unwrap();
+      assert!(!original.can_update_lighting(&changed), "{}", key);
+    }
+    value["deviceMode"] = "none".into();
+    let other = Config::from_str(&value.to_string()).unwrap();
+    assert!(!other.can_update_lighting(&other));
+  }
+
+  #[test]
+  fn diva_rejects_serial_lighting_that_owns_the_slider_port() {
+    let mut value: Value = serde_json::from_str(&Config::default().raw).unwrap();
+    value["deviceMode"] = "diva".into();
+    value["divaSerialPort"] = "COM4".into();
+    value["ledMode"] = "serial".into();
+    value["ledSerialPort"] = " com4 ".into();
+    assert!(Config::from_str(&value.to_string()).is_none());
+    value["ledSerialPort"] = "COM5".into();
+    assert!(Config::from_str(&value.to_string()).is_some());
+    value["ledMode"] = "chuni-pipe".into();
+    value["ledSerialPort"] = "COM4".into();
+    assert!(Config::from_str(&value.to_string()).is_some());
+  }
 
   fn openithm_config() -> Value {
     let mut value: Value = serde_json::from_str(&Config::default().raw).unwrap();
@@ -122,6 +167,19 @@ mod tests {
 }
 
 impl Config {
+  pub fn can_update_lighting(&self, next: &Self) -> bool {
+    matches!(self.device_mode, DeviceMode::DivaSlider { .. })
+      && self.device_mode == next.device_mode
+      && self.output_mode == next.output_mode
+      && self.games == next.games
+      && self.air_hid == next.air_hid
+      && self.air_vendor_id == next.air_vendor_id
+      && self.air_product_id == next.air_product_id
+      && self.air_serial == next.air_serial
+      && self.air_key_codes == next.air_key_codes
+      && self.airslider_launcher == next.airslider_launcher
+  }
+
   pub fn from_str(s: &str) -> Option<Config> {
     let v: Value = serde_json::from_str(s).ok()?;
 
@@ -172,6 +230,14 @@ impl Config {
     if !config.airslider_launcher.is_empty() && !valid_executable_path(&config.airslider_launcher) {
       warn!("Airslider launcher requires an absolute executable path");
       return None;
+    }
+    if let DeviceMode::DivaSlider { port, .. } = &config.device_mode {
+      if let LightsMode::Serial { port: input_port, .. } = &config.lights_mode {
+        if port.trim().eq_ignore_ascii_case(input_port.trim()) {
+          warn!("Diva slider output and serial LED input must use different ports");
+          return None;
+        }
+      }
     }
     if let DeviceMode::Openithm { port, .. } = &config.device_mode {
       if port.is_empty() {

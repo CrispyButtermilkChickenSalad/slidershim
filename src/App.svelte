@@ -258,23 +258,17 @@
   </div>
   <div class="options">
     <div class="row">
-      <div class="label">Keyboard Gate</div>
+      <div class="label">Keyboard Output</div>
       <div class="input">
-        <strong>{inputStatus?.enabled ? (inputStatus.testing ? "Testing (10 seconds)" : "Configured game running") : "Off"}</strong>
-        <button disabled={dirty || actionBusy || !inputStatus || outputMode.slice(0, 2) !== "kb"}
-          on:click={() => runAction("start_keyboard_test", { expectedRevision: inputStatus?.revision })}>
-          Test keyboard output (10s)
-        </button>
-        <button disabled={actionBusy} on:click={() => runAction("stop_keyboard_test")}>Stop test</button>
+        <strong>{outputMode.slice(0, 2) !== "kb" ? "Not selected" : inputStatus?.enabled ? "Always on" : "Unavailable"}</strong>
       </div>
     </div>
     <div class="row">
       <div class="label" />
       <div class="input comment">
-        Keyboard emulation is off unless a configured game's exact executable is running
-        (including launches elsewhere) or you deliberately test it. Held keys release on disable.
-        Testing emits real keys to the focused application; use a safe test window.
-        This cannot suppress keyboards emitted directly by existing controller firmware.
+        Keyboard emulation does not require a game or Test grant. Slider and air keys
+        can reach any focused application, including when this window is hidden.
+        Quit SliderShim to stop output and release its keys.
       </div>
     </div>
     {#if actionError || statusError}
@@ -284,7 +278,7 @@
       <div class="label">Air Input</div>
       <div class="input">
         <select bind:value={airInputMode} on:change={markDirty}>
-          <option value="none">None / existing native keyboard (not gated)</option>
+          <option value="none">None / existing native keyboard</option>
           <option value="vendor-hid">Six-sensor vendor HID (requires replacement firmware)</option>
         </select>
       </div>

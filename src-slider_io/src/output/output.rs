@@ -143,7 +143,7 @@ mod tests {
     fn reset(&mut self) { self.0.lock().unwrap().push(vec![false; 41]); }
   }
   #[tokio::test]
-  async fn disabled_keyboard_never_emits_and_stop_releases_held_slider_and_air() {
+  async fn ungated_slider_and_air_emit_without_a_game_but_faults_release_keys() {
     let mut state = SliderState::new();
     state.use_external_air = true;
     state.input.lock().ground[0] = 255;
@@ -156,23 +156,26 @@ mod tests {
     job.handler = Some(Box::new(Recorder(events.clone())));
     job.sensitivity = 20;
     job.tick().await;
-    assert!(events.lock().unwrap().is_empty());
-    state.gate.lock().start_test(Instant::now());
-    job.tick().await;
     assert!(events.lock().unwrap()[0][0]);
     assert!(events.lock().unwrap()[0][32..38].iter().all(|value| *value));
     state.gate.lock().stop_test();
     job.tick().await;
-    assert!(events.lock().unwrap().last().unwrap().iter().all(|value| !*value));
-    let count = events.lock().unwrap().len();
-    job.tick().await;
-    assert_eq!(events.lock().unwrap().len(), count);
+    assert!(events.lock().unwrap().last().unwrap()[0]);
     state.gate.lock().refresh_game(Instant::now(), true);
     job.tick().await;
     assert!(events.lock().unwrap().last().unwrap()[0]);
     state.gate.lock().refresh_game(Instant::now(), false);
     job.tick().await;
+    assert!(events.lock().unwrap().last().unwrap()[0]);
+    state.gate.lock().block();
+    job.tick().await;
     assert!(events.lock().unwrap().last().unwrap().iter().all(|value| !*value));
+    let count = events.lock().unwrap().len();
+    job.tick().await;
+    assert_eq!(events.lock().unwrap().len(), count);
+    state.gate.lock().allow();
+    job.tick().await;
+    assert!(events.lock().unwrap().last().unwrap()[0]);
   }
 }
 

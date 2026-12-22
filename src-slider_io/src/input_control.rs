@@ -23,13 +23,7 @@ pub fn status(state: &SliderState) -> Value {
 fn apply_request(state: &SliderState, request: &Value) -> Result<(), &'static str> {
   match request.get("command").and_then(Value::as_str) {
     Some("status") => Ok(()),
-    Some("stop") => { state.gate.lock().stop_test(); Ok(()) },
-    Some("test") => {
-      let expected = request.get("expectedRevision").and_then(Value::as_u64)
-        .ok_or("test requires expectedRevision from a fresh status response")?;
-      if state.gate.lock().start_test_if_revision(Instant::now(), expected) { Ok(()) }
-      else { Err("stale revision or input control unavailable; read status again") }
-    }
+    Some("stop") | Some("test") => Err("Keyboard gating is removed; exit SliderShim to stop keyboard output"),
     _ => Err("unknown command"),
   }
 }
@@ -117,19 +111,19 @@ impl AsyncHaltableJob for InputControlJob {
 mod tests {
   use super::*;
   #[test]
-  fn control_requires_a_fresh_revision_and_releases_on_stop() {
+  fn legacy_test_and_stop_requests_cannot_control_ungated_output() {
     let state = SliderState::new();
     let old = status(&state)["revision"].as_u64().unwrap();
-    assert!(apply_request(&state, &json!({"command":"test","expectedRevision":old})).is_ok());
+    assert!(apply_request(&state, &json!({"command":"test","expectedRevision":old})).is_err());
     assert!(status(&state)["enabled"].as_bool().unwrap());
-    apply_request(&state, &json!({"command":"stop"})).unwrap();
-    assert!(!status(&state)["enabled"].as_bool().unwrap());
+    assert!(apply_request(&state, &json!({"command":"stop"})).is_err());
+    assert!(status(&state)["enabled"].as_bool().unwrap());
     assert!(apply_request(&state, &json!({"command":"test","expectedRevision":old})).is_err());
     assert!(apply_request(&state, &json!({"command":"test"})).is_err());
   }
 
   #[tokio::test]
-  async fn named_pipe_client_receives_the_test_revision_and_status() {
+  async fn named_pipe_client_receives_ungated_status() {
     use tokio::net::windows::named_pipe::ClientOptions;
     let name = format!(r"\\.\pipe\slidershim-control-test-{}", std::process::id());
     let mut server = ServerOptions::new().first_pipe_instance(true).create(&name).unwrap();
@@ -139,13 +133,14 @@ mod tests {
     let revision = status(&state)["revision"].as_u64().unwrap();
     let job = InputControlJob::new(&state);
     let task = tokio::spawn(async move { job.connection(&mut server).await });
-    let request = format!("{{\"command\":\"test\",\"expectedRevision\":{}}}\n", revision);
+    let request = "{\"command\":\"status\"}\n";
     client.write_all(request.as_bytes()).await.unwrap();
     let mut response = vec![];
     timeout(Duration::from_secs(2), client.read_to_end(&mut response)).await.unwrap().unwrap();
     task.await.unwrap().unwrap();
     let response: Value = serde_json::from_slice(&response).unwrap();
-    assert_eq!(response["testing"], true);
-    assert!(response["revision"].as_u64().unwrap() > revision);
+    assert_eq!(response["testing"], false);
+    assert_eq!(response["enabled"], true);
+    assert_eq!(response["revision"].as_u64().unwrap(), revision);
   }
 }

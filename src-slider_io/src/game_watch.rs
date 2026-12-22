@@ -68,7 +68,7 @@ impl GameWatchJob {
     loop {
       let active = match game_running(&self.games) {
         Ok(active) => active,
-        Err(error) => { warn!("Cannot inspect configured games; keyboard disabled: {}", error); false }
+        Err(error) => { warn!("Cannot inspect configured games; detection unavailable: {}", error); false }
       };
       self.state.gate.lock().refresh_game(Instant::now(), active);
       if active != previous {

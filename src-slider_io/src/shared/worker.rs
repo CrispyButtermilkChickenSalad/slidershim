@@ -78,6 +78,16 @@ pub struct AsyncWorker {
 }
 
 impl AsyncWorker {
+  pub async fn stop(mut self) {
+    self.stop_signal.store(true, Ordering::SeqCst);
+    if let Some(task) = self.task.take() {
+      task.abort();
+      if let Err(error) = task.await {
+        if !error.is_cancelled() { log::error!("Async worker {} failed: {}", self.name, error); }
+      }
+    }
+  }
+
   pub fn new<T>(name: &'static str, mut job: T, mut timer: LoopTimer) -> Self
   where
     T: AsyncJob,
@@ -133,6 +143,15 @@ pub struct AsyncHaltableWorker {
 }
 
 impl AsyncHaltableWorker {
+  pub async fn stop(mut self) {
+    if let Some(signal) = self.stop_signal.take() { let _ = signal.send(()); }
+    if let Some(task) = self.task.take() {
+      if let Err(error) = task.await {
+        log::error!("AsyncHaltable worker {} failed: {}", self.name, error);
+      }
+    }
+  }
+
   pub fn new<T>(name: &'static str, job: T) -> Self
   where
     T: AsyncHaltableJob,
