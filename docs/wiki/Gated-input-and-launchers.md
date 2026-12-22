@@ -1,5 +1,33 @@
 # Gated input and launchers
 
+## Current installed v0.6.7 status
+
+This is an experimental feature-branch build, not a new stable release.
+The hardware owner confirmed that Reactive 16 -> Chunithm Named Pipe clears the
+old colors while slider input preview continues responding. Logs confirmed
+lighting-only updates without restarting slider, keyboard or air input.
+Startup Diva information-handshake stalls and random gameplay slider-note drops
+remain unresolved. Resource counters did not establish their cause, and no
+frame-time or per-input trace was captured.
+
+The installed host is **ungated**: game detection does not enable or disable
+keyboard output. Quit SliderShim to stop output; keys can reach any focused app.
+Test/Stop controls are absent, and legacy `test`/`stop` pipe requests return errors.
+Fault blocking, the independent key-release guardian and stale-air releases remain.
+`enabled=true` alone does not prove device connectivity or physical key delivery.
+
+The new vendor-HID air firmware is retained and compatible. Six sensor reports
+reach SliderShim through HID; the game owns the controller's separate CDC serial
+interface for tower lighting (COM9 in the tested installation). Slider input and
+LED output use COM4. Chunithm Named Pipe reads `\\.\pipe\chuni_led`; it does not
+open the tower serial port. Serial LED input is a different protocol, not a
+substitute for this pipe. Keep existing polling and mappings; no firmware flash
+or configuration migration is needed for this host update.
+
+Source and README:
+[feature branch](https://github.com/CrispyButtermilkChickenSalad/slidershim/tree/crispybuttermilkchickensalad-slider-and-air-lighting).
+The v0.6.5 sections below are historical, not current installed behavior.
+
 ## v0.6.7: lighting changes preserve a working Diva connection
 
 Applying only lighting settings replaces the lighting reader without restarting

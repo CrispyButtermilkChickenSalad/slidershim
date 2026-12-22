@@ -12,7 +12,7 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 
 ## Changelog
 
-- v0.6.7 (this fork)
+- v0.6.7 (this fork, experimental build)
   - Keep an existing Diva slider, keyboard output and air HID connection alive
     when only lighting settings change; stop the old lighting reader before replacement
     and clear its leftover colors while waiting for the new source.
@@ -95,6 +95,14 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 </details>
 
 ## Setup Instructions
+
+The tested v0.6.7 build is on
+[the feature branch](https://github.com/CrispyButtermilkChickenSalad/slidershim/tree/crispybuttermilkchickensalad-slider-and-air-lighting),
+not a new stable release. The hardware owner confirmed that changing Reactive 16
+to Chunithm Named Pipe clears the previous colors and preserves slider input
+preview. Startup handshake stalls and random gameplay slider-note drops remain
+unresolved; this check does not establish a fix for either. See the
+[current wiki guidance](https://github.com/CrispyButtermilkChickenSalad/slidershim/wiki/Gated-input-and-launchers).
 
 1. [Download this fork here](https://github.com/CrispyButtermilkChickenSalad/slidershim/releases)
 2. Run the msi installer (recommended for first run) or extract zip to any location you like.
