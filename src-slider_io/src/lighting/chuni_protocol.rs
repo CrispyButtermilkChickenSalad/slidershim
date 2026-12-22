@@ -5,15 +5,72 @@ pub enum LedFrame {
   RightAir([u8; 9]),
 }
 
-pub struct LedParser;
+pub struct LedParser {
+  awaiting_board: bool,
+  board: Option<u8>,
+  escaped: bool,
+  position: usize,
+  payload: [u8; 189],
+}
 
 impl LedParser {
   pub fn new() -> Self {
-    Self
+    Self {
+      awaiting_board: false,
+      board: None,
+      escaped: false,
+      position: 0,
+      payload: [0; 189],
+    }
   }
 
-  pub fn feed(&mut self, _byte: u8) -> Result<Option<LedFrame>, &'static str> {
-    todo!("Decode the game LED pipe stream")
+  pub fn feed(&mut self, mut byte: u8) -> Result<Option<LedFrame>, &'static str> {
+    if byte == 0xe0 {
+      let interrupted = self.board.is_some();
+      self.awaiting_board = true;
+      self.board = None;
+      self.position = 0;
+      self.escaped = false;
+      return if interrupted { Err("Truncated LED board frame") } else { Ok(None) };
+    }
+    if self.awaiting_board {
+      self.awaiting_board = false;
+      if byte > 2 {
+        return Err("Unsupported LED board");
+      }
+      self.board = Some(byte);
+      return Ok(None);
+    }
+    let Some(board) = self.board else { return Ok(None) };
+    if self.escaped {
+      self.escaped = false;
+      if byte != 0xcf && byte != 0xdf {
+        self.board = None;
+        return Err("Invalid LED payload escape");
+      }
+      byte += 1;
+    } else if byte == 0xd0 {
+      self.escaped = true;
+      return Ok(None);
+    }
+    self.payload[self.position] = byte;
+    self.position += 1;
+    if self.position != [159, 189, 93][board as usize] {
+      return Ok(None);
+    }
+    self.board = None;
+    Ok(Some(match board {
+      0 => LedFrame::LeftAir(self.payload[150..159].try_into().unwrap()),
+      1 => LedFrame::RightAir(self.payload[180..189].try_into().unwrap()),
+      _ => {
+        // The arcade slider stream is right-to-left BRG, unlike cabinet RGB.
+        let mut rgb = [0; 93];
+        for (dest, source) in rgb.chunks_exact_mut(3).zip(self.payload[..93].chunks_exact(3).rev()) {
+          dest.copy_from_slice(&[source[1], source[2], source[0]]);
+        }
+        LedFrame::Ground(rgb)
+      }
+    }))
   }
 }
 

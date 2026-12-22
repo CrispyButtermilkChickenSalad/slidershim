@@ -487,10 +487,11 @@
           <!-- <option value="websocket">Websocket</option> -->
           <option value="umgr-websocket">UMIGURI Websocket</option>
           <option value="serial">Serial</option>
+          <option value="chuni-pipe">Chunithm Named Pipe</option>
         </select>
       </div>
     </div>
-    {#if ledMode !== "none"}
+    {#if ledMode !== "none" && ledMode !== "chuni-pipe"}
       <div class="row">
         <div class="label" />
         <div class="input">
@@ -613,6 +614,16 @@
             bind:value={ledUmgrWebsocketPort}
             on:change={markDirty}
           />
+        </div>
+      </div>
+    {/if}
+    {#if ledMode === "chuni-pipe"}
+      <div class="row">
+        <div class="label" />
+        <div class="input comment">
+          Reads the game's chuni_led pipe. Enable controllerLedOutputPipe in your
+          existing hook. Keep cabinet serial lighting on the air controller's port;
+          this mode does not open a serial port or change input bindings.
         </div>
       </div>
     {/if}

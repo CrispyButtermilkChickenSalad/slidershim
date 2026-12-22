@@ -67,6 +67,7 @@ impl ColorScheme {
 #[derive(Debug, Clone)]
 pub enum LightsMode {
   None,
+  ChuniPipe,
   Reactive {
     faster: bool,
     layout: ReactiveLayout,
@@ -94,6 +95,7 @@ impl LightsMode {
   pub fn from_serde_value(v: &Value) -> Option<Self> {
     Some(match v["ledMode"].as_str()? {
       "none" => LightsMode::None,
+      "chuni-pipe" => LightsMode::ChuniPipe,
       "reactive-16" => LightsMode::Reactive {
         faster: v["ledFaster"].as_bool()?,
         layout: ReactiveLayout::Even { splits: 16 },

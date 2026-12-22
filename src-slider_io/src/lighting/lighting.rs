@@ -46,7 +46,7 @@ impl LightsJob {
       LightsMode::Websocket { faster, .. } => *faster,
       LightsMode::Serial { faster, .. } => *faster,
       LightsMode::UmgrWebsocket { faster, .. } => *faster,
-      LightsMode::None => false,
+      LightsMode::None | LightsMode::ChuniPipe => false,
     };
 
     Self {

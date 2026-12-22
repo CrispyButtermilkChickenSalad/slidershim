@@ -39,6 +39,14 @@ jobs:
         run: yarn check
         env:
           NODE_OPTIONS: --no-experimental-fetch
+      - name: Test air firmware decoder
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
+          cl /nologo /EHsc /std:c++14 firmware\tests\board_decoder.cpp /Fe:board-decoder-tests.exe
+          if errorlevel 1 exit /b 1
+          board-decoder-tests.exe
+          if errorlevel 1 exit /b 1
       - name: Build Windows installer
         run: yarn tauri build --bundles msi
       - name: Test backend using the application dependency lock

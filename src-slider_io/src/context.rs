@@ -8,7 +8,7 @@ use crate::{
     brokenithm::BrokenithmJob, config::DeviceMode, diva::DivaSliderJob, hid::HidJob,
     openithm::OpenithmJob,
   },
-  lighting::{config::LightsMode, lighting::LightsJob, umgr_websocket::UmgrWebsocketJob},
+  lighting::{chuni_pipe::ChuniPipeJob, config::LightsMode, lighting::LightsJob, umgr_websocket::UmgrWebsocketJob},
   output::{config::OutputMode, output::OutputJob},
   shared::{
     utils::LoopTimer,
@@ -115,6 +115,10 @@ impl Context {
     };
     let (lights_worker, lights_haltable_worker) = match &config.lights_mode {
       LightsMode::None => (None, None),
+      LightsMode::ChuniPipe => (
+        None,
+        Some(AsyncHaltableWorker::new("lights", ChuniPipeJob::new(&state))),
+      ),
       LightsMode::UmgrWebsocket { faster, port } => (
         None,
         Some(AsyncHaltableWorker::new(

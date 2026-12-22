@@ -12,6 +12,10 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 
 ## Changelog
 
+- v0.6.4 (this fork)
+  - Add **Chunithm Named Pipe** lighting input, allowing game-driven slider
+    lighting alongside separately routed serial air-tower lighting.
+  - Include independently authored optional six-sensor air firmware and decoder tests.
 - v0.6.1
   - Fix timer speed toggle for reactive layout and umgr WS
 - v0.6.0
@@ -91,6 +95,79 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 - For gamepad output, you will need to install [ViGEmBus](https://github.com/ViGEm/ViGEmBus/releases/latest) for it to work.
 - For keyboard output, keyboard emulation is achieved via SendKeys or DirectInput. SendKeys will work out of the box but some games may not detect it. For other games, DirectInput may work but you will need to install the [Interception](https://github.com/oblitum/Interception/releases/tag/v1.0.1) driver first.
 - For serial LED input, you may need to install [com0com](https://sourceforge.net/projects/com0com/files/com0com/2.2.2.0/) to bridge slidershim with the LED data stream.
+
+### Simultaneous Chunithm slider and air-tower lighting
+
+Use this fork's [v0.6.4 release](https://github.com/CrispyButtermilkChickenSalad/slidershim/releases/tag/v0.6.4)
+with an existing hook that implements the outbound **`\\.\pipe\chuni_led`**
+protocol. SliderShim is not a game hook and does not install or redistribute one.
+
+**Why Serial mode can leave the slider dark:** SliderShim's existing Serial LED
+input expects fixed 100-byte `AA AA` frames, not framed `E0` cabinet-board data.
+A physical serial port is not a broadcast channel: the game and SliderShim cannot
+independently own the same port. Also, `controllerLedOutputSerial=0` disables
+slider serial output; `controllerLedOutputOpeNITHM=1` alone does not enable it.
+These are routing/protocol limitations, not a limitation of the slider's existing
+LED output implementation.
+
+Keep the working cabinet/air route, and send slider lighting through the pipe:
+
+```ini
+; Merge only these LED options into your existing [chuniio] section.
+cabLedOutputSerial=1
+cabLedOutputPipe=0
+controllerLedOutputSerial=0
+controllerLedOutputPipe=1
+serialPort=COM8
+serialBaud=115200
+```
+
+`COM8` is an example air-controller port, not a universal default. Preserve the
+actual working port, `controllerLedOutputOpeNITHM`, all input bindings, and all
+unrelated configuration. Do not copy a complete game configuration from elsewhere.
+Restart the game only when the player has finished and approved the change.
+
+1. Close SliderShim when safe, back up its executable and configuration, and
+   install this fork's build.
+2. Keep **Input Device: Slider over Serial**, the working slider port (for example
+   COM4), brightness and keyboard output layout unchanged.
+3. Select **LED Mode: Chunithm Named Pipe**, then **Apply**. This mode does not
+   open COM8, require com0com, or change slider/air inputs.
+4. Start the game with controller pipe output enabled. SliderShim reconnects
+   when the game starts or restarts. Do not run another reader of `chuni_led`
+   simultaneously: it is not a broadcast pipe.
+5. In the game's output test, check slider red/green/blue and left/right tower
+   colors, then verify all slider positions and all six air presses **and releases**.
+   Finally check lighting during gameplay. Separate boards follow their respective
+   game colors; this does not force the towers to mirror every slider pixel.
+
+The adapter decodes fragmented/escaped board frames, reverses the slider's
+right-to-left BRG pixels into internal left-to-right RGB, and uses the existing
+controller output path. Optional cabinet pipe frames update the air preview, but
+**this mode does not transmit to a separate air controller**: keep cabinet serial
+output enabled for that hardware. It leaves the last valid lighting state on
+disconnect and logs the interruption; it does not claim a physical connection
+merely because a mode was selected.
+
+Reference framing/routing:
+[Project-HINATA/segatools-banafix at c58467a](https://github.com/Project-HINATA/segatools-banafix/tree/c58467a77199311ace6e71d8f1eba8f6d1e46626/games/chuniio)
+and [board/color documentation](https://github.com/parhelion-rev/chuniio-proxy/blob/caea12905fb2143bc5eb11d84c4fb7d0696daa67/README.md).
+These references do not establish the exact version of an installed hook.
+Prior live capture confirmed changing board 0/1/2 pipe frames; the existing air
+firmware's cabinet serial colors were confirmed by the hardware owner. The new
+SliderShim route still requires the physical acceptance test above.
+
+The already-working air firmware needs **no reflash** for this routing change.
+Optional replacement source, wiring, build instructions and licensing notes are
+in [`firmware/README.md`](firmware/README.md). Do not redistribute an unlicensed
+third-party sketch or old binary under this repository's MIT license.
+See also the [wiki guide](https://github.com/CrispyButtermilkChickenSalad/slidershim/wiki/Slider-and-air-lighting);
+a repository copy is in [`docs/wiki/Slider-and-air-lighting.md`](docs/wiki/Slider-and-air-lighting.md).
+
+For rollback, restore the backed-up executable/configuration and only the LED
+settings you changed. The prior COM8 Serial mode is not a working simultaneous
+slider route; it merely restores the previous state. No controller flash or sensor
+binding change is part of this setup.
 
 ### Brokenithm Setup
 
