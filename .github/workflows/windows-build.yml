@@ -1,0 +1,58 @@
+name: Windows build
+
+on:
+  push:
+    branches:
+      - crispybuttermilkchickensalad-slider-and-air-lighting
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    env:
+      RUSTC_BOOTSTRAP: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "18"
+      - name: Install dependencies
+        run: |
+          corepack enable
+          yarn install --frozen-lockfile
+          rustup toolchain install 1.85.1 --profile minimal
+          rustup default 1.85.1
+      - name: Test lighting protocols
+        run: |
+          rustc --edition 2021 --test src-slider_io/src/lighting/chuni_protocol.rs -o chuni-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./chuni-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustc --edition 2021 --test src-slider_io/src/device/openithm_protocol.rs -o openithm-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./openithm-tests.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check frontend
+        run: yarn check
+        env:
+          NODE_OPTIONS: --no-experimental-fetch
+      - name: Build Windows installer
+        run: yarn tauri build --bundles msi
+      - name: Test backend using the application dependency lock
+        run: |
+          Copy-Item src-tauri/Cargo.lock src-slider_io/Cargo.lock -Force
+          cargo test --manifest-path src-slider_io/Cargo.toml --lib
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package portable executable
+        run: Compress-Archive -Path src-tauri/target/release/slidershim.exe, src-tauri/README.txt, LICENSE.md -DestinationPath slidershim-v0.6.4.zip
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: slidershim-windows
+          if-no-files-found: error
+          path: |
+            src-tauri/target/release/bundle/msi/*.msi
+            slidershim-v0.6.4.zip
