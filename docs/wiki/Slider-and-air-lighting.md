@@ -1,6 +1,14 @@
 # Slider and air lighting
 
-## Current v0.6.7 installation
+## Current development build
+
+The optional keyboard gate defaults on from v0.6.9 when no preference is saved;
+an explicit off setting remains off. The owner confirmed v0.6.8 works with
+X-VERSE-X and reports slider delay fixed. See [keyboard gate](Gated-input-and-launchers)
+for setup and limitations. The historical v0.6.7 description below predates
+the toggle.
+
+## Historical v0.6.7 installation
 
 See [current host and firmware status](Gated-input-and-launchers) for the
 experimental ungated host and retained vendor-HID air firmware. The tested

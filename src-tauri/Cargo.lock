@@ -3010,7 +3010,7 @@ dependencies = [
 
 [[package]]
 name = "slidershim"
-version = "0.6.8"
+version = "0.6.9"
 dependencies = [
  "env_logger",
  "log",

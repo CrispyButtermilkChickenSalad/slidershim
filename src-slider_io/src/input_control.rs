@@ -119,6 +119,7 @@ mod tests {
   #[test]
   fn test_requires_gating_and_fresh_revision() {
     let state = SliderState::new();
+    state.gate.lock().set_gated(false);
     let old = status(&state)["revision"].as_u64().unwrap();
     assert!(apply_request(&state, &json!({"command":"test","expectedRevision":old})).is_err());
     assert!(status(&state)["enabled"].as_bool().unwrap());
@@ -137,7 +138,7 @@ mod tests {
   }
 
   #[tokio::test]
-  async fn named_pipe_client_receives_ungated_status() {
+  async fn named_pipe_client_receives_default_gated_status() {
     use tokio::net::windows::named_pipe::ClientOptions;
     let name = format!(r"\\.\pipe\slidershim-control-test-{}", std::process::id());
     let mut server = ServerOptions::new().first_pipe_instance(true).create(&name).unwrap();
@@ -154,7 +155,8 @@ mod tests {
     task.await.unwrap().unwrap();
     let response: Value = serde_json::from_slice(&response).unwrap();
     assert_eq!(response["testing"], false);
-    assert_eq!(response["enabled"], true);
+    assert_eq!(response["gated"], true);
+    assert_eq!(response["enabled"], false);
     assert_eq!(response["revision"].as_u64().unwrap(), revision);
   }
 }

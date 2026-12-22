@@ -145,6 +145,7 @@ mod tests {
   #[tokio::test]
   async fn ungated_slider_and_air_emit_without_a_game_but_faults_release_keys() {
     let mut state = SliderState::new();
+    state.gate.lock().set_gated(false);
     state.use_external_air = true;
     state.input.lock().ground[0] = 255;
     state.external_air.lock().update([1; 6], Instant::now());
@@ -181,6 +182,7 @@ mod tests {
   #[tokio::test]
   async fn switching_gate_releases_held_slider_and_air_until_game_is_active() {
     let mut state = SliderState::new();
+    state.gate.lock().set_gated(false);
     state.use_external_air = true;
     state.input.lock().ground[0] = 255;
     state.external_air.lock().update([1; 6], Instant::now());

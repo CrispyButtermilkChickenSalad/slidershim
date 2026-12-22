@@ -94,15 +94,17 @@ mod tests {
   }
 
   #[test]
-  fn gate_defaults_off_rejects_invalid_values_and_preserves_diva_connection() {
+  fn gate_defaults_on_preserves_explicit_choice_and_diva_connection() {
     let mut value: Value = serde_json::from_str(&Config::default().raw).unwrap();
     value["deviceMode"] = "diva".into();
     let original = Config::from_str(&value.to_string()).unwrap();
-    assert!(!original.keyboard_gated);
+    assert!(original.keyboard_gated);
+    value["keyboardGated"] = false.into();
+    let ungated = Config::from_str(&value.to_string()).unwrap();
+    assert!(!ungated.keyboard_gated);
+    assert!(original.can_update_lighting(&ungated));
     value["keyboardGated"] = true.into();
-    let gated = Config::from_str(&value.to_string()).unwrap();
-    assert!(gated.keyboard_gated);
-    assert!(original.can_update_lighting(&gated));
+    assert!(Config::from_str(&value.to_string()).unwrap().keyboard_gated);
     value["keyboardGated"] = "true".into();
     assert!(Config::from_str(&value.to_string()).is_none());
   }
@@ -213,7 +215,7 @@ impl Config {
         },
       },
       keyboard_gated: match v.get("keyboardGated") {
-        None => false,
+        None => true,
         Some(Value::Bool(value)) => *value,
         Some(_) => { warn!("keyboardGated must be a boolean"); return None; }
       },

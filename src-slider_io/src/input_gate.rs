@@ -25,7 +25,7 @@ pub struct InputGate {
 impl Default for InputGate {
   fn default() -> Self {
     Self {
-      gated: false,
+      gated: true,
       test_until: None,
       game_until: None,
       revision: REVISION.fetch_add(1, Ordering::Relaxed),
@@ -96,7 +96,9 @@ mod tests {
   #[test]
   fn keyboard_output_is_enabled_without_a_game_or_test() {
     let now = Instant::now();
-    let gate = InputGate::default();
+    let mut gate = InputGate::default();
+    assert!(!gate.status(now).enabled);
+    gate.set_gated(false);
     assert!(gate.status(now).enabled);
     assert!(!gate.status(now).testing);
     assert!(gate.status(now + Duration::from_secs(10)).enabled);
@@ -109,15 +111,16 @@ mod tests {
     gate.refresh_game(now, true);
     assert!(gate.status(now).game_active);
     assert!(!gate.status(now + Duration::from_secs(2)).game_active);
-    assert!(gate.status(now + Duration::from_secs(2)).enabled);
+    assert!(!gate.status(now + Duration::from_secs(2)).enabled);
     gate.refresh_game(now, false);
-    assert!(gate.status(now).enabled);
+    assert!(!gate.status(now).enabled);
   }
 
   #[test]
   fn game_exit_and_context_clear_do_not_require_keyboard_permission() {
     let now = Instant::now();
     let mut gate = InputGate::default();
+    gate.set_gated(false);
     gate.refresh_game(now, true);
     gate.stop_test();
     assert!(!gate.status(now).testing);
@@ -138,6 +141,7 @@ mod tests {
   fn faults_block_output_until_the_context_is_allowed_again() {
     let now = Instant::now();
     let mut gate = InputGate::default();
+    gate.set_gated(false);
     gate.block();
     gate.refresh_game(now, true);
     gate.stop_test();
@@ -150,6 +154,7 @@ mod tests {
   fn optional_gate_expires_tests_and_game_detection_and_invalidates_old_grants() {
     let now = Instant::now();
     let mut gate = InputGate::default();
+    gate.set_gated(false);
     let old = gate.status(now).revision;
     gate.set_gated(true);
     assert!(!gate.status(now).enabled);

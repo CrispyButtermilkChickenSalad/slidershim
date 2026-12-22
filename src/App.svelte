@@ -19,7 +19,7 @@
   let brokenithmPort = 1606;
   let keyboardSensitivity = 20;
   let keyboardDirectInput = false;
-  let keyboardGated = false;
+  let keyboardGated = true;
   let outputPolling = "100";
   let outputWebsocketUrl = "http://localhost:3000";
   let ledFaster = false;
@@ -104,7 +104,7 @@
       brokenithmPort = payload.brokenithmPort || 1606;
       keyboardSensitivity = payload.keyboardSensitivity || 20;
       keyboardDirectInput = payload.keyboardDirectInput || false;
-      keyboardGated = payload.keyboardGated === true;
+      keyboardGated = payload.keyboardGated !== false;
       outputPolling = payload.outputPolling || "100";
       outputWebsocketUrl =
         payload.outputWebsocketUrl || "http://localhost:3000/";

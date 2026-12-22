@@ -68,6 +68,6 @@ No game or Test grant is required. Quit SliderShim to stop output; controllers
 can emit keys to any focused application. Air firmware and lighting routes are
 unchanged. The independent key-release guardian remains.
 
-Development build: optional keyboard gating may be enabled in the UI and applied.
+Development build: keyboard gating is enabled by default and may be changed in the UI.
 It limits host-generated keys to configured running games or a timed test.
-The default remains ungated. Native USB keyboards and lighting are unaffected.
+An explicit saved off setting is preserved. Native USB keyboards and lighting are unaffected.

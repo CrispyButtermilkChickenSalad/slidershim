@@ -1,18 +1,21 @@
 # Gated input and launchers
 
-## Optional gate (development build)
+## Keyboard gate (v0.6.9 development build)
 
-Turn on **Gate keyboard output to configured games** and Apply to restrict
+The gate defaults on when `keyboardGated` is absent, including in older
+configurations; an explicitly saved off setting remains off. Use **Gate
+keyboard output to configured games** and Apply to control it. When on it restricts
 host-generated slider and vendor-HID air keys to a configured running game or
 the ten-second Test. Configure the game's exact absolute executable path.
 Stopping a test does not disable a still-running configured game; hiding the
 window, Apply and Quit end the test. The gate cannot control a native USB
 keyboard or gamepad output. Lighting is independent.
 
-Existing configurations default to ungated output. When ungated, quit SliderShim
+When ungated, quit SliderShim
 to stop host-generated keys; they may reach any focused application. The option
 does not change firmware, ports, polling or mappings. The v0.6.7 and v0.6.5
-sections below describe historical versions.
+sections below describe historical versions. The owner reports that v0.6.8
+works with X-VERSE-X and that slider delay is fixed.
 
 ## Current installed v0.6.7 status
 
@@ -20,9 +23,9 @@ This is an experimental feature-branch build, not a new stable release.
 The hardware owner confirmed that Reactive 16 -> Chunithm Named Pipe clears the
 old colors while slider input preview continues responding. Logs confirmed
 lighting-only updates without restarting slider, keyboard or air input.
-Startup Diva information-handshake stalls and random gameplay slider-note drops
-remain unresolved. Resource counters did not establish their cause, and no
-frame-time or per-input trace was captured.
+At the time, startup Diva information-handshake stalls and random gameplay
+slider-note drops were unresolved. Resource counters did not establish their
+cause, and no frame-time or per-input trace was captured.
 
 The installed host is **ungated**: game detection does not enable or disable
 keyboard output. Quit SliderShim to stop output; keys can reach any focused app.

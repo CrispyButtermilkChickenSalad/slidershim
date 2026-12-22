@@ -244,6 +244,7 @@ mod tests {
   #[tokio::test]
   async fn lighting_switch_keeps_slider_air_state_and_workers_alive() {
     let state = SliderState::new();
+    state.gate.lock().set_gated(false);
     state.input.lock().ground[0] = 255;
     let received = Instant::now();
     state.external_air.lock().update([1; 6], received);
