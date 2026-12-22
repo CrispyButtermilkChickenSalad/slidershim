@@ -63,7 +63,7 @@ performed.
 
 ## Optional firmware and provenance
 
-See [firmware source and instructions](https://github.com/CrispyButtermilkChickenSalad/slidershim/tree/crispybuttermilkchickensalad-slider-and-air-lighting/firmware).
+See [firmware source and instructions](https://github.com/CrispyButtermilkChickenSalad/slidershim/tree/main/firmware).
 The optional image is independently authored for the documented six-sensor
 wiring and framed cabinet stream. It is not the unlicensed
 CrazyRedMachine/ChunithmIO sketch or a relabelled copy of the installed binary.
