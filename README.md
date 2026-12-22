@@ -154,8 +154,12 @@ Reference framing/routing:
 and [board/color documentation](https://github.com/parhelion-rev/chuniio-proxy/blob/caea12905fb2143bc5eb11d84c4fb7d0696daa67/README.md).
 These references do not establish the exact version of an installed hook.
 Prior live capture confirmed changing board 0/1/2 pipe frames; the existing air
-firmware's cabinet serial colors were confirmed by the hardware owner. The new
-SliderShim route still requires the physical acceptance test above.
+firmware's cabinet serial colors were confirmed by the hardware owner. After
+activation, the owner also confirmed correct slider colors/positions, both air
+towers, every slider position, all six air presses/releases and simultaneous
+lighting during gameplay. **v0.6.4 remains a prerelease:** an occasional game
+stutter reported after this update is under investigation. CPU/GPU monitoring
+alone does not establish its cause or verify frame pacing.
 
 The already-working air firmware needs **no reflash** for this routing change.
 Optional replacement source, wiring, build instructions and licensing notes are

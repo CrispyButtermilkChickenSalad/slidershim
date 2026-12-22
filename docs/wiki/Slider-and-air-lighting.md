@@ -46,6 +46,11 @@ Confirm every slider position and all six air sensor presses/releases. The input
 paths are intentionally unchanged. This route's Windows protocol/integration
 checks do not replace physical verification with the installed hook/controller.
 
+The hardware owner has confirmed all of these lighting and input checks on the
+tested installation. An occasional game stutter reported after the update is
+still under investigation, so **v0.6.4 remains a prerelease**. Do not interpret
+correct lighting or low SliderShim CPU usage as proof of unchanged frame pacing.
+
 ## Diagnostics and rollback
 
 The logs say when the pipe connects, is unavailable, disconnects, or contains a
