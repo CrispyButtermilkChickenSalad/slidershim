@@ -1,5 +1,6 @@
 use parking_lot::Mutex;
 use std::{sync::Arc, time::Instant};
+use crate::{air_protocol::AirInput, input_gate::InputGate};
 
 /// Stores the input state of a slider controller, including ground touch pads,
 /// air strings and extra buttons.
@@ -127,6 +128,9 @@ pub struct SliderState {
 
   /// Lighting data for the slider controller.
   pub lights: Arc<Mutex<SliderLights>>,
+  pub gate: Arc<Mutex<InputGate>>,
+  pub external_air: Arc<Mutex<AirInput>>,
+  pub use_external_air: bool,
 }
 
 impl SliderState {
@@ -135,6 +139,9 @@ impl SliderState {
     Self {
       input: Arc::new(Mutex::new(SliderInput::new())),
       lights: Arc::new(Mutex::new(SliderLights::new())),
+      gate: Arc::new(Mutex::new(InputGate::default())),
+      external_air: Arc::new(Mutex::new(AirInput::default())),
+      use_external_air: false,
     }
   }
 
@@ -145,7 +152,9 @@ impl SliderState {
     {
       let input_handle = self.input.lock();
       buf.extend(input_handle.ground);
-      buf.extend(input_handle.air);
+      buf.extend(if self.use_external_air {
+        self.external_air.lock().sensors(Instant::now())
+      } else { input_handle.air });
       buf.extend(input_handle.extra);
     };
     {
@@ -164,6 +173,9 @@ impl Clone for SliderState {
     Self {
       input: Arc::clone(&self.input),
       lights: Arc::clone(&self.lights),
+      gate: Arc::clone(&self.gate),
+      external_air: Arc::clone(&self.external_air),
+      use_external_air: self.use_external_air,
     }
   }
 }

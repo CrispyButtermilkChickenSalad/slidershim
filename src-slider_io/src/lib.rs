@@ -8,6 +8,11 @@
 pub mod config;
 pub mod shared;
 pub mod state;
+pub mod input_gate;
+pub mod input_control;
+pub mod air_protocol;
+pub mod air_hid;
+pub mod game_watch;
 
 pub mod device;
 pub mod lighting;
@@ -20,4 +25,5 @@ pub mod manager;
 
 pub use config::Config;
 pub use manager::Manager;
+pub use output::keyboard::run_guardian;
 pub use system::{get_brokenithm_qr_path, get_log_file_path, list_ips};

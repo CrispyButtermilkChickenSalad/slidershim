@@ -4,6 +4,9 @@ use std::sync::{atomic::Ordering, Arc};
 
 use crate::{
   config::Config,
+  air_hid::AirHidJob,
+  game_watch::GameWatchJob,
+  input_control::InputControlJob,
   device::{
     brokenithm::BrokenithmJob, config::DeviceMode, diva::DivaSliderJob, hid::HidJob,
     openithm::OpenithmJob,
@@ -27,6 +30,9 @@ pub struct Context {
   output_worker: Option<AsyncWorker>,
   lights_worker: Option<AsyncWorker>,
   lights_haltable_worker: Option<AsyncHaltableWorker>,
+  game_watch_worker: Option<AsyncHaltableWorker>,
+  input_control_worker: Option<AsyncHaltableWorker>,
+  air_worker: Option<ThreadWorker>,
   timers: Vec<(&'static str, Arc<AtomicF64>)>,
 }
 
@@ -37,8 +43,18 @@ impl Context {
     info!("Output config {:?}", config.output_mode);
     info!("Lights config {:?}", config.lights_mode);
 
-    let state = SliderState::new();
+    let mut state = SliderState::new();
+    state.use_external_air = config.air_hid;
+    state.gate.lock().block();
     let mut timers = vec![];
+    let input_control_worker = Some(AsyncHaltableWorker::new(
+      "input-control", InputControlJob::new(&state)));
+    let game_watch_worker = Some(AsyncHaltableWorker::new(
+      "game-watch", GameWatchJob::new(&state, &config.games)));
+    let air_worker = if config.air_hid {
+      Some(ThreadWorker::new("air-hid", AirHidJob::new(
+        &state, config.air_vendor_id, config.air_product_id, &config.air_serial), LoopTimer::new()))
+    } else { None };
 
     let (device_thread_worker, device_async_worker, device_async_haltable_worker) =
       match &config.device_mode {
@@ -149,7 +165,14 @@ impl Context {
       output_worker,
       lights_worker,
       lights_haltable_worker,
+      game_watch_worker,
+      input_control_worker,
+      air_worker,
       timers,
+    }
+
+    impl Drop for Context {
+      fn drop(&mut self) { self.state.gate.lock().clear(); }
     }
   }
 

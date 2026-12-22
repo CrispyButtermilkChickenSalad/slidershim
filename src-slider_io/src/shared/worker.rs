@@ -115,7 +115,7 @@ impl Drop for AsyncWorker {
     info!("Async worker stopping gracefully {}", self.name);
 
     self.stop_signal.store(true, Ordering::SeqCst);
-    drop(self.task.take());
+    if let Some(task) = self.task.take() { task.abort(); }
 
     info!("Async worker stopped {}", self.name);
   }

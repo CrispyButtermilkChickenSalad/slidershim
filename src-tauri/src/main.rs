@@ -8,7 +8,7 @@
 use slider_io;
 
 use parking_lot::Mutex;
-use std::sync::Arc;
+use std::{sync::{Arc, atomic::{AtomicBool, Ordering}}, path::Path};
 
 use log::info;
 
@@ -27,11 +27,79 @@ fn hide_window<R: Runtime>(handle: &AppHandle<R>) {
   handle.get_window("main").unwrap().hide().ok();
 }
 
-fn quit_app() {
-  std::process::exit(0);
+type SharedManager = Arc<Mutex<slider_io::Manager>>;
+type SharedConfig = Arc<Mutex<Option<slider_io::Config>>>;
+static QUITTING: AtomicBool = AtomicBool::new(false);
+
+fn quit_app<R: Runtime>(handle: &AppHandle<R>) {
+  QUITTING.store(true, Ordering::SeqCst);
+  handle.state::<SharedManager>().lock().stop_keyboard_test();
+  handle.exit(0);
+}
+
+#[tauri::command]
+fn start_keyboard_test(expected_revision: u64, manager: tauri::State<SharedManager>) -> Result<String, String> {
+  manager.lock().start_keyboard_test(expected_revision).map(|value| value.to_string())
+}
+
+#[tauri::command]
+fn stop_keyboard_test(manager: tauri::State<SharedManager>) {
+  manager.lock().stop_keyboard_test();
+}
+
+#[tauri::command]
+fn input_status(manager: tauri::State<SharedManager>) -> Result<String, String> {
+  manager.lock().input_status().map(|value| value.to_string()).ok_or("Hardware context is not ready".into())
+}
+
+#[tauri::command]
+fn apply_config(payload: String, config: tauri::State<SharedConfig>,
+  manager: tauri::State<SharedManager>) -> Result<(), String> {
+  let new_config = slider_io::Config::from_str(&payload).ok_or("Invalid configuration or game paths")?;
+  new_config.save().ok_or("Cannot save configuration")?;
+  manager.lock().stop_keyboard_test();
+  manager.lock().update_config(new_config.clone());
+  *config.lock() = Some(new_config);
+  Ok(())
+}
+
+fn launch_path(path: &str) -> Result<(), String> {
+  let path = Path::new(path);
+  if !path.is_file() { return Err("Configured launcher file does not exist".into()); }
+  if path.extension().and_then(|ext| ext.to_str()).map_or(false, |ext| ext.eq_ignore_ascii_case("exe")) {
+    std::process::Command::new(path).current_dir(path.parent().ok_or("Launcher directory missing")?)
+      .spawn().map_err(|error| format!("Cannot launch game: {}", error))?;
+    Ok(())
+  } else {
+    open::that(path).map_err(|error| format!("Cannot open configured launcher: {}", error))
+  }
+}
+
+#[tauri::command]
+fn launch_game(index: usize, config: tauri::State<SharedConfig>) -> Result<(), String> {
+  let config = config.lock();
+  let game = config.as_ref().and_then(|config| config.games.get(index)).ok_or("Apply a valid game profile first")?;
+  launch_path(&game.launch_path)
+}
+
+#[tauri::command]
+fn launch_airslider(config: tauri::State<SharedConfig>) -> Result<(), String> {
+  let config = config.lock();
+  let path = &config.as_ref().ok_or("Configuration unavailable")?.airslider_launcher;
+  if path.is_empty() { return Err("Configure and Apply the Airslider executable path first".into()); }
+  launch_path(path)
 }
 
 fn main() {
+  let args: Vec<String> = std::env::args().collect();
+  if args.get(1).map(String::as_str) == Some("--input-guardian") {
+    let result = match (args.get(2), args.get(3)) {
+      (Some(layout), Some(direct)) => slider_io::run_guardian(layout, direct),
+      _ => Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "guardian arguments missing")),
+    };
+    if let Err(error) = result { eprintln!("Keyboard guardian failed: {}", error); std::process::exit(1); }
+    return;
+  }
   // Setup logger
 
   #[cfg(debug_assertions)]
@@ -60,6 +128,11 @@ fn main() {
 
   info!("Running tauri");
   tauri::Builder::default()
+    .manage(Arc::clone(&manager))
+    .manage(Arc::clone(&config))
+    .invoke_handler(tauri::generate_handler![
+      start_keyboard_test, stop_keyboard_test, input_status, apply_config, launch_game, launch_airslider
+    ])
     .system_tray(
       // System tray content
       SystemTray::new().with_menu(
@@ -83,7 +156,7 @@ fn main() {
           show_window(app_handle);
         }
         "quit" => {
-          quit_app();
+          quit_app(app_handle);
         }
         _ => {
           panic!("Unexpected menu item click {}", id.as_str());
@@ -97,12 +170,14 @@ fn main() {
       // Hide event
       let app_handle = app.handle();
       app.listen_global("hide", move |_| {
+        app_handle.state::<SharedManager>().lock().stop_keyboard_test();
         hide_window(&app_handle);
       });
 
       // Quit event
-      app.listen_global("quit", |_| {
-        quit_app();
+      let app_handle = app.handle();
+      app.listen_global("quit", move |_| {
+        quit_app(&app_handle);
       });
 
       // Show logs
@@ -130,7 +205,7 @@ fn main() {
 
       // Show repo
       app.listen_global("openRepo", |_| {
-        open::that("https://github.com/4yn/slidershim").ok();
+        open::that("https://github.com/CrispyButtermilkChickenSalad/slidershim").ok();
       });
 
       // UI ready event
@@ -198,8 +273,11 @@ fn main() {
     .run(|app_handle, event| match event {
       // After app starts
       RunEvent::ExitRequested { api, .. } => {
-        api.prevent_exit();
-        hide_window(app_handle);
+        if !QUITTING.load(Ordering::SeqCst) {
+          api.prevent_exit();
+          app_handle.state::<SharedManager>().lock().stop_keyboard_test();
+          hide_window(app_handle);
+        }
       }
       _ => {}
     });

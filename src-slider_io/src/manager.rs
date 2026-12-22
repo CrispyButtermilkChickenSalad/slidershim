@@ -8,6 +8,8 @@ use tokio::{
   select,
   sync::{mpsc, oneshot},
 };
+use serde_json::Value;
+use std::time::Instant;
 
 use crate::{config::Config, context::Context, state::SliderState};
 
@@ -92,6 +94,22 @@ impl Manager {
       .as_ref()
       .map(|context| context.timer_state())
       .unwrap_or("".to_string())
+  }
+
+  pub fn input_status(&self) -> Option<Value> {
+    self.try_get_state().map(|state| crate::input_control::status(&state))
+  }
+
+  pub fn start_keyboard_test(&self, expected_revision: u64) -> Result<Value, String> {
+    let state = self.try_get_state().ok_or("Hardware context is not ready")?;
+    if !state.gate.lock().start_test_if_revision(Instant::now(), expected_revision) {
+      return Err("Input state changed or control is unavailable; refresh and try again".into());
+    }
+    Ok(crate::input_control::status(&state))
+  }
+
+  pub fn stop_keyboard_test(&self) {
+    if let Some(state) = self.try_get_state() { state.gate.lock().stop_test(); }
   }
 }
 

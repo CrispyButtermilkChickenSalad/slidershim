@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { emit, listen } from "@tauri-apps/api/event";
   import { getVersion } from "@tauri-apps/api/app";
+  import { invoke } from "@tauri-apps/api/tauri";
 
   import Link from "./Link.svelte";
   import Preview from "./Preview.svelte";
@@ -29,6 +30,21 @@
   let ledWebsocketUrl = "http://localhost:3001";
   let ledUmgrWebsocketPort = 7124;
   let ledSerialPort = "COM5";
+  let airInputMode = "none";
+  let airVendorId = 0x2341;
+  let airProductId = 0x8037;
+  let airSerialNumber = "";
+  let airsliderLauncherPath = "";
+  type GameProfile = { name: string; executablePath: string; launchPath: string };
+  let gameProfiles: GameProfile[] = [];
+  let originalConfig: Record<string, unknown> = {};
+  type InputStatus = {
+    enabled: boolean; testing: boolean; gameActive: boolean; airConnected: boolean; revision: number;
+  };
+  let inputStatus: InputStatus | null = null;
+  let actionError = "";
+  let statusError = "";
+  let actionBusy = false;
 
   let dirty = false;
 
@@ -54,6 +70,13 @@
       polling = setInterval(async () => {
         tick += 1;
         await emit("queryState", "");
+        try {
+          inputStatus = JSON.parse(await invoke<string>("input_status")) as InputStatus;
+          statusError = "";
+        } catch (error) {
+          inputStatus = null;
+          statusError = String(error);
+        }
       }, 50);
     }
     // console.log(enabled, polling, tick);
@@ -66,6 +89,7 @@
     // console.log(emit, listen);
     await listen("showConfig", (event) => {
       const payload: any = JSON.parse(event.payload as any);
+      originalConfig = payload;
       deviceMode = payload.deviceMode || "none";
       outputMode = payload.outputMode || "none";
       ledMode = payload.ledMode || "none";
@@ -90,6 +114,12 @@
       ledWebsocketUrl = payload.ledWebsocketUrl || "http://localhost:3001";
       ledUmgrWebsocketPort = payload.ledUmgrWebsocketPort || 7124;
       ledSerialPort = payload.ledSerialPort || "COM5";
+      airInputMode = payload.airInputMode || "none";
+      airVendorId = payload.airVendorId === undefined ? 0x2341 : payload.airVendorId;
+      airProductId = payload.airProductId === undefined ? 0x8037 : payload.airProductId;
+      airSerialNumber = payload.airSerialNumber || "";
+      airsliderLauncherPath = payload.airsliderLauncherPath || "";
+      gameProfiles = payload.gameProfiles || [];
     });
 
     await listen("showState", (event) => {
@@ -125,9 +155,8 @@
   async function setConfig() {
     console.log("Updating config");
     console.log(disableAirStrings);
-    await emit(
-      "setConfig",
-      JSON.stringify({
+    const payload = JSON.stringify({
+        ...originalConfig,
         deviceMode,
         outputMode,
         ledMode,
@@ -150,9 +179,21 @@
         ledWebsocketUrl,
         ledUmgrWebsocketPort,
         ledSerialPort,
-      })
-    );
-    dirty = false;
+        airInputMode,
+        airVendorId,
+        airProductId,
+        airSerialNumber,
+        airsliderLauncherPath,
+        gameProfiles,
+      });
+    try {
+      await invoke("apply_config", { payload });
+      originalConfig = JSON.parse(payload);
+      dirty = false;
+      actionError = "";
+    } catch (error) {
+      actionError = String(error);
+    }
     console.log("Done");
   }
 
@@ -175,6 +216,24 @@
   async function repo() {
     await emit("openRepo");
   }
+
+  async function runAction(command: string, args: Record<string, unknown> = {}) {
+    actionBusy = true;
+    actionError = "";
+    try {
+      await invoke(command, args);
+      inputStatus = JSON.parse(await invoke<string>("input_status")) as InputStatus;
+    } catch (error) {
+      actionError = String(error);
+    } finally {
+      actionBusy = false;
+    }
+  }
+
+  function addGame() {
+    gameProfiles = [...gameProfiles, { name: "", executablePath: "", launchPath: "" }];
+    markDirty();
+  }
 </script>
 
 <div class="titlebar">
@@ -195,6 +254,78 @@
     <Preview data={previewData} />
   </div>
   <div class="options">
+    <div class="row">
+      <div class="label">Keyboard Gate</div>
+      <div class="input">
+        <strong>{inputStatus?.enabled ? (inputStatus.testing ? "Testing (10 seconds)" : "Configured game running") : "Off"}</strong>
+        <button disabled={dirty || actionBusy || !inputStatus || outputMode.slice(0, 2) !== "kb"}
+          on:click={() => runAction("start_keyboard_test", { expectedRevision: inputStatus?.revision })}>
+          Test keyboard output (10s)
+        </button>
+        <button disabled={actionBusy} on:click={() => runAction("stop_keyboard_test")}>Stop test</button>
+      </div>
+    </div>
+    <div class="row">
+      <div class="label" />
+      <div class="input comment">
+        Keyboard emulation is off unless a configured game's exact executable is running
+        (including launches elsewhere) or you deliberately test it. Held keys release on disable.
+        Testing emits real keys to the focused application; use a safe test window.
+        This cannot suppress keyboards emitted directly by existing controller firmware.
+      </div>
+    </div>
+    {#if actionError || statusError}
+      <div class="row"><div class="label">Error</div><div class="input" role="alert">{actionError || statusError}</div></div>
+    {/if}
+    <div class="row">
+      <div class="label">Air Input</div>
+      <div class="input">
+        <select bind:value={airInputMode} on:change={markDirty}>
+          <option value="none">None / existing native keyboard (not gated)</option>
+          <option value="vendor-hid">Six-sensor vendor HID (requires replacement firmware)</option>
+        </select>
+      </div>
+    </div>
+    {#if airInputMode === "vendor-hid"}
+      <div class="row"><div class="label">Air USB VID / PID</div><div class="input">
+        <input aria-label="Air USB vendor ID (decimal)" type="number" min="1" max="65535" bind:value={airVendorId} on:change={markDirty} />
+        <input aria-label="Air USB product ID (decimal)" type="number" min="1" max="65535" bind:value={airProductId} on:change={markDirty} />
+      </div></div>
+      <div class="row"><div class="label">Air USB serial</div><div class="input">
+        <input aria-label="Air controller USB serial number" type="text" bind:value={airSerialNumber} on:change={markDirty} />
+      </div></div>
+      <div class="row"><div class="label" /><div class="input comment">
+        {inputStatus?.airConnected ? "Air reports connected." : "No current air reports."}
+        COM8 stays owned by the game for lighting. This mode never opens a serial port;
+        it needs firmware that sends vendor HID reports instead of keyboard keys.
+        Stale/disconnected reports release all six sensors.
+      </div></div>
+    {/if}
+    <div class="row"><div class="label">Configured Games</div><div class="input">
+      <button disabled={gameProfiles.length >= 32} on:click={addGame}>Add game</button>
+    </div></div>
+    {#each gameProfiles as game, index}
+      <div class="row"><div class="label">Game name</div><div class="input">
+        <input aria-label="Game display name" bind:value={game.name} on:change={markDirty} />
+      </div></div>
+      <div class="row"><div class="label">Game image path</div><div class="input">
+        <input aria-label="Absolute game executable path" placeholder="C:\Games\Game\game.exe" bind:value={game.executablePath} on:change={markDirty} />
+      </div></div>
+      <div class="row"><div class="label">Launch path</div><div class="input">
+        <input aria-label="Absolute game launcher path" placeholder="C:\Games\Game\Play.bat" bind:value={game.launchPath} on:change={markDirty} />
+        <button disabled={dirty || actionBusy} on:click={() => runAction("launch_game", { index })}>Launch {game.name || "game"}</button>
+        <button on:click={() => { gameProfiles = gameProfiles.filter((_, i) => i !== index); markDirty(); }}>Remove</button>
+      </div></div>
+    {/each}
+    <div class="row"><div class="label">Airslider launcher</div><div class="input">
+      <input aria-label="Absolute Airslider executable path" placeholder="C:\Tools\Airslider.exe" bind:value={airsliderLauncherPath} on:change={markDirty} />
+      <button disabled={dirty || actionBusy || !airsliderLauncherPath} on:click={() => runAction("launch_airslider")}>Open Airslider</button>
+    </div></div>
+    <div class="row"><div class="label" /><div class="input comment">
+      Apply hardware settings before launching. Game image must be the actual absolute .exe
+      path, not its .bat launcher. Launch paths accept .exe/.bat/.cmd; no game settings are rewritten.
+      Open Airslider keeps its existing menu, diagnostics and lighting handoff available.
+    </div></div>
     <div class="row">
       <div class="label">Input Device</div>
       <div class="input">

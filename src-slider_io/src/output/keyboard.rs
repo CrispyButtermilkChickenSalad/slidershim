@@ -1,6 +1,10 @@
 use interception::{Interception, KeyState, ScanCode, Stroke};
 use log::{error, info};
-use std::mem;
+use std::{
+  mem, io::{self, Read, Write},
+  process::{Child, ChildStdin, Command, Stdio},
+  os::windows::process::CommandExt,
+};
 use winapi::{
   ctypes::c_int,
   um::winuser::{
@@ -139,6 +143,96 @@ pub struct KeyboardOutput {
   kb_buf: [INPUT; 41],
   kb_direct_buf: [Stroke; 41],
   n_kb_buf: u32,
+  guardian: Option<KeyGuardian>,
+  guardian_required: bool,
+}
+
+struct KeyGuardian { input: Option<ChildStdin>, child: Child }
+impl KeyGuardian {
+  fn start(layout: KeyboardLayout, direct: bool) -> io::Result<Self> {
+    let index = match layout {
+      KeyboardLayout::Tasoller => 0, KeyboardLayout::Yuancon => 1,
+      KeyboardLayout::Umiguri => 2, KeyboardLayout::TasollerHalf => 3,
+      KeyboardLayout::EightK => 4, KeyboardLayout::SixK => 5,
+      KeyboardLayout::FourK => 6, KeyboardLayout::Voltex => 7, KeyboardLayout::Neardayo => 8,
+    };
+    let mut child = Command::new(std::env::current_exe()?)
+      .args(["--input-guardian", &index.to_string(), if direct { "true" } else { "false" }])
+      .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
+      .creation_flags(0x08000000).spawn()?;
+    let mut ready = [0];
+    let result = child.stdout.take().ok_or_else(|| io::Error::new(
+      io::ErrorKind::BrokenPipe, "guardian stdout missing"))?.read_exact(&mut ready);
+    if let Err(error) = result {
+      let _ = child.wait();
+      return Err(error);
+    }
+    if ready != [1] {
+      child.stdin.take();
+      let _ = child.wait();
+      return Err(io::Error::new(io::ErrorKind::InvalidData, "guardian keyboard backend unavailable"));
+    }
+    Ok(Self { input: child.stdin.take(), child })
+  }
+  fn update(&mut self, keys: &[bool; 41]) -> io::Result<()> {
+    let mut report = [0; 41];
+    for (byte, pressed) in report.iter_mut().zip(keys) { *byte = u8::from(*pressed); }
+    self.input.as_mut().ok_or_else(|| io::Error::new(
+      io::ErrorKind::BrokenPipe, "guardian disconnected"))?.write_all(&report)
+  }
+}
+impl Drop for KeyGuardian {
+  fn drop(&mut self) {
+    self.input.take();
+    if let Err(error) = self.child.wait() { error!("Cannot join keyboard guardian: {}", error); }
+  }
+}
+
+pub fn run_guardian(layout: &str, direct: &str) -> io::Result<()> {
+  let layout = match layout {
+    "0" => KeyboardLayout::Tasoller, "1" => KeyboardLayout::Yuancon,
+    "2" => KeyboardLayout::Umiguri, "3" => KeyboardLayout::TasollerHalf,
+    "4" => KeyboardLayout::EightK, "5" => KeyboardLayout::SixK,
+    "6" => KeyboardLayout::FourK, "7" => KeyboardLayout::Voltex, "8" => KeyboardLayout::Neardayo,
+    _ => return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid guardian layout")),
+  };
+  let mut output = KeyboardOutput::new_inner(layout, direct == "true", false);
+  let mut input = io::stdin().lock();
+  io::stdout().write_all(&[u8::from(direct != "true" || output.direct_input)])?;
+  io::stdout().flush()?;
+  let result = read_owned_keys(&mut input, &mut output.last_keys);
+  output.reset();
+  result
+}
+
+fn read_owned_keys<R: Read>(input: &mut R, keys: &mut [bool; 41]) -> io::Result<()> {
+  let mut report = [0; 41];
+  loop {
+    // Update one byte at a time so an interrupted report cannot lose already-held keys.
+    for index in 0..41 {
+      match input.read_exact(&mut report[index..index + 1]) {
+        Ok(()) => keys[index] = report[index] != 0,
+        Err(error) if error.kind() == io::ErrorKind::UnexpectedEof => {
+          return Ok(());
+        }
+        Err(error) => return Err(error),
+      }
+
+      #[cfg(test)]
+      mod tests {
+        use super::*;
+        #[test]
+        fn guardian_retains_ownership_when_parent_dies_mid_snapshot() {
+          let mut reports = vec![1; 41];
+          reports.extend([0; 5]);
+          let mut keys = [false; 41];
+          read_owned_keys(&mut io::Cursor::new(reports), &mut keys).unwrap();
+          assert!(keys[..5].iter().all(|key| !*key));
+          assert!(keys[5..].iter().all(|key| *key));
+        }
+      }
+    }
+  }
 }
 
 // interception isn't send, but lazy to wrap
@@ -146,6 +240,10 @@ unsafe impl Send for KeyboardOutput {}
 
 impl KeyboardOutput {
   pub fn new(layout: KeyboardLayout, direct_input: bool) -> Self {
+    Self::new_inner(layout, direct_input, true)
+  }
+
+  fn new_inner(layout: KeyboardLayout, direct_input: bool, guardian_required: bool) -> Self {
     let kb_map = match layout {
       KeyboardLayout::Tasoller => &TASOLLER_KB_MAP,
       KeyboardLayout::Yuancon => &YUANCON_KB_MAP,
@@ -194,6 +292,12 @@ impl KeyboardOutput {
       false => None,
     };
     let direct_input = interception_handle.is_some();
+    let guardian = if guardian_required {
+      match KeyGuardian::start(layout, direct_input) {
+        Ok(guardian) => Some(guardian),
+        Err(error) => { error!("Cannot start keyboard release guardian; output disabled: {}", error); None }
+      }
+    } else { None };
 
     let mut kb_buf = [INPUT {
       type_: INPUT_KEYBOARD,
@@ -228,11 +332,33 @@ impl KeyboardOutput {
       kb_buf,
       kb_direct_buf,
       n_kb_buf: 0,
+      guardian,
+      guardian_required,
     }
   }
 
-  fn send(&mut self) {
+  fn send(&mut self) -> bool {
     self.n_kb_buf = 0;
+    let previous = self.last_keys;
+    let changed = self.next_keys != self.last_keys;
+    if self.guardian_required && self.guardian.is_none() { return false; }
+    if changed {
+      let mut owned = self.next_keys;
+      for (key, last) in owned.iter_mut().zip(self.last_keys) { *key |= last; }
+      if let Some(guardian) = self.guardian.as_mut() {
+        if let Err(error) = guardian.update(&owned) {
+          error!("Keyboard guardian disconnected; releasing owned keys: {}", error);
+          self.last_keys = owned;
+          self.guardian.take();
+          self.guardian_required = false;
+          self.next_keys.fill(false);
+          self.send();
+          self.guardian_required = true;
+          self.guardian = None;
+          return false;
+        }
+      }
+    }
 
     for (i, (n, l)) in self
       .next_keys
@@ -295,17 +421,36 @@ impl KeyboardOutput {
     if self.n_kb_buf != 0 {
       match self.direct_input {
         false => unsafe {
-          SendInput(
+          let count = SendInput(
             self.n_kb_buf,
             self.kb_buf.as_mut_ptr(),
             mem::size_of::<INPUT>() as c_int,
           );
+          if count != self.n_kb_buf {
+            error!("SendInput emitted {}/{} events: {}", count, self.n_kb_buf, io::Error::last_os_error());
+            for (last, old) in self.last_keys.iter_mut().zip(previous) { *last |= old; }
+            return false;
+          }
         },
         true => {
           if let Some(handle) = self.interception_handle.as_mut() {
-            handle.send(1, &self.kb_direct_buf[0..self.n_kb_buf as usize]);
+            let count = handle.send(1, &self.kb_direct_buf[0..self.n_kb_buf as usize]);
+            if count != self.n_kb_buf as i32 {
+              error!("Interception emitted {}/{} events", count, self.n_kb_buf);
+              for (last, old) in self.last_keys.iter_mut().zip(previous) { *last |= old; }
+              return false;
+            }
           }
         }
+        if changed {
+          if let Some(guardian) = self.guardian.as_mut() {
+            if let Err(error) = guardian.update(&self.last_keys) {
+              error!("Keyboard guardian acknowledgement failed: {}", error);
+              return false;
+            }
+          }
+        }
+        true
       }
     }
   }
@@ -316,16 +461,16 @@ impl OutputHandler for KeyboardOutput {
     self.next_keys.fill(false);
     for (idx, x) in flat_input.iter().enumerate() {
       if *x {
-        self.next_keys[self.input_to_idx[idx]] = true;
+        let key = self.input_to_idx[idx];
+        if self.key_idx_to_keycode[key] != 0 { self.next_keys[key] = true; }
       }
     }
-    self.send();
-    true
+    self.send()
   }
 
   fn reset(&mut self) {
     self.next_keys.fill(false);
-    self.send();
+    if !self.send() { error!("Failed to release keyboard output"); }
   }
 }
 

@@ -1,6 +1,7 @@
 use log::{info, warn};
 use serde_json::Value;
-use std::fs;
+use serde::{Deserialize, Serialize};
+use std::{fs, path::Path};
 
 use crate::{
   device::config::DeviceMode, lighting::config::LightsMode, output::config::OutputMode, system,
@@ -12,6 +13,33 @@ pub struct Config {
   pub device_mode: DeviceMode,
   pub output_mode: OutputMode,
   pub lights_mode: LightsMode,
+  pub games: Vec<GameProfile>,
+  pub air_hid: bool,
+  pub air_vendor_id: u16,
+  pub air_product_id: u16,
+  pub air_serial: String,
+  pub airslider_launcher: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct GameProfile {
+  pub name: String,
+  pub executable_path: String,
+  pub launch_path: String,
+}
+
+pub fn valid_executable_path(path: &str) -> bool {
+  let path = Path::new(path);
+  path.is_absolute() && path.extension().and_then(|ext| ext.to_str())
+    .map_or(false, |ext| ext.eq_ignore_ascii_case("exe"))
+}
+
+pub fn valid_launch_path(path: &str) -> bool {
+  let path = Path::new(path);
+  path.is_absolute() && path.extension().and_then(|ext| ext.to_str()).map_or(false, |ext| {
+    ["exe", "bat", "cmd"].iter().any(|allowed| ext.eq_ignore_ascii_case(allowed))
+  })
 }
 
 #[cfg(test)]
@@ -76,6 +104,19 @@ mod tests {
       value["deviceMode"] = device.into();
       assert!(Config::from_str(&value.to_string()).is_some(), "{}", device);
     }
+
+    #[test]
+    fn game_profiles_require_exact_absolute_images_and_separate_launch_paths() {
+      let mut value: Value = serde_json::from_str(&Config::default().raw).unwrap();
+      value["gameProfiles"] = serde_json::json!([{
+        "name":"Game", "executablePath":r"C:\Games\game.exe", "launchPath":r"C:\Games\Play.bat"
+      }]);
+      assert!(Config::from_str(&value.to_string()).is_some());
+      value["gameProfiles"][0]["executablePath"] = "game.exe".into();
+      assert!(Config::from_str(&value.to_string()).is_none());
+      value["gameProfiles"][0]["executablePath"] = r"C:\Games\Play.bat".into();
+      assert!(Config::from_str(&value.to_string()).is_none());
+    }
   }
 }
 
@@ -88,7 +129,35 @@ impl Config {
       device_mode: DeviceMode::from_serde_value(&v)?,
       output_mode: OutputMode::from_serde_value(&v)?,
       lights_mode: LightsMode::from_serde_value(&v)?,
+      games: match v.get("gameProfiles") {
+        None => vec![],
+        Some(value) => match serde_json::from_value::<Vec<GameProfile>>(value.clone()) {
+          Ok(games) if games.len() <= 32 && games.iter().all(|game|
+            !game.name.trim().is_empty() && valid_executable_path(&game.executable_path)
+              && valid_launch_path(&game.launch_path)) => games,
+          _ => { warn!("Game profiles require names and absolute executable/launch paths"); return None; }
+        },
+      },
+      air_hid: match v.get("airInputMode").and_then(Value::as_str).unwrap_or("none") {
+        "none" => false,
+        "vendor-hid" => true,
+        _ => { warn!("Unknown air input mode"); return None; }
+      },
+      air_vendor_id: match v.get("airVendorId") {
+        None => 0x2341,
+        Some(value) => u16::try_from(value.as_u64()?).ok()?,
+      },
+      air_product_id: match v.get("airProductId") {
+        None => 0x8037,
+        Some(value) => u16::try_from(value.as_u64()?).ok()?,
+      },
+      air_serial: v.get("airSerialNumber").and_then(Value::as_str).unwrap_or("").to_string(),
+      airslider_launcher: v.get("airsliderLauncherPath").and_then(Value::as_str).unwrap_or("").to_string(),
     };
+    if !config.airslider_launcher.is_empty() && !valid_executable_path(&config.airslider_launcher) {
+      warn!("Airslider launcher requires an absolute executable path");
+      return None;
+    }
     if let DeviceMode::Openithm { port, .. } = &config.device_mode {
       if port.is_empty() {
         warn!("Openithm requires a serial port");
@@ -164,7 +233,10 @@ impl Config {
     info!("Config saving...");
     let config_path = system::get_config_path()?;
     info!("Config saving to {:?}", config_path);
-    fs::write(config_path.as_path(), self.raw.as_str()).unwrap();
+    if let Err(error) = fs::write(config_path.as_path(), self.raw.as_str()) {
+      warn!("Cannot save configuration: {}", error);
+      return None;
+    }
     info!("Config saved");
 
     Some(())

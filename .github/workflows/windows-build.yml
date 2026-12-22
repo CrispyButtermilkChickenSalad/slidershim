@@ -62,8 +62,22 @@ jobs:
           Copy-Item src-tauri/Cargo.lock src-slider_io/Cargo.lock -Force
           cargo test --manifest-path src-slider_io/Cargo.toml --lib
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Smoke test guardian without emitting keys
+        run: |
+          $info = New-Object System.Diagnostics.ProcessStartInfo
+          $info.FileName = (Resolve-Path src-tauri/target/release/slidershim.exe).Path
+          $info.Arguments = "--input-guardian 0 false"
+          $info.UseShellExecute = $false
+          $info.RedirectStandardInput = $true
+          $info.RedirectStandardOutput = $true
+          $info.CreateNoWindow = $true
+          $process = [System.Diagnostics.Process]::Start($info)
+          $process.StandardInput.Close()
+          if (!$process.WaitForExit(10000)) { $process.Kill(); throw "Guardian did not exit on parent pipe EOF" }
+          if ($process.ExitCode -ne 0) { throw "Guardian failed" }
+          if ($process.StandardOutput.BaseStream.ReadByte() -ne 1) { throw "Guardian handshake missing" }
       - name: Package portable executable
-        run: Compress-Archive -Path src-tauri/target/release/slidershim.exe, src-tauri/README.txt, LICENSE.md -DestinationPath slidershim-v0.6.4.zip
+        run: Compress-Archive -Path src-tauri/target/release/slidershim.exe, src-tauri/README.txt, LICENSE.md -DestinationPath slidershim-v0.6.5.zip
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -71,4 +85,10 @@ jobs:
           if-no-files-found: error
           path: |
             src-tauri/target/release/bundle/msi/*.msi
-            slidershim-v0.6.4.zip
+            slidershim-v0.6.5.zip
+      - name: Upload resolved application lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-lock
+          path: src-tauri/Cargo.lock
