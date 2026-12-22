@@ -4,6 +4,11 @@ This fork adds **Chunithm Named Pipe** LED input in v0.6.4. It keeps the working
 slider input/output adapter and uses a separate game lighting route, without
 sharing the air controller's serial port.
 
+For v0.6.5, see [Gated input and launchers](Gated-input-and-launchers). Keyboard
+emulation now requires a configured game or deliberate timed test. The new
+vendor HID air mode needs replacement firmware; it is separate from the
+already-accepted v0.6.4 lighting route described below.
+
 ## Routing
 
 ```text

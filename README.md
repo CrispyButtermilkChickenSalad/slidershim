@@ -12,6 +12,13 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 
 ## Changelog
 
+- v0.6.5 (this fork, prerelease)
+  - Default keyboard emulation off outside configured games or a deliberate
+    ten-second test; release owned keys when disabled and through a crash guardian.
+  - Detect configured games launched anywhere by their exact executable paths.
+  - Add game-launch buttons and a configurable external Airslider launcher module.
+  - Add separate six-sensor vendor HID input without opening the air lighting COM port.
+    Replacement firmware and physical acceptance are required for gated air input.
 - v0.6.4 (this fork)
   - Add **Chunithm Named Pipe** lighting input, allowing game-driven slider
     lighting alongside separately routed serial air-tower lighting.
@@ -84,9 +91,74 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 2. Run the msi installer (recommended for first run) or extract zip to any location you like.
 3. Run `slidershim.exe`.
 4. Pick your input device, output method and preferred lighting.
-5. Click apply.
-6. ???
-7. Profit!
+5. For keyboard output, add the actual executable and launch paths under
+   **Configured Games**, then click **Apply**. Without a running configured game,
+   keyboard emulation is intentionally off.
+6. Use **Test keyboard output (10s)** in a safe test window, or launch a configured game.
+
+### Gated keyboard input, air capture and launchers
+
+v0.6.5 gates **host-generated keyboard output**, not device power or lighting.
+The slider connection remains available for lighting and input preview. Preserve
+the working COM4 slider settings, output layout, Chunithm pipe lighting and COM8
+cabinet serial route. Gamepad output and keyboards generated directly by native
+controller firmware are not governed by this gate.
+
+Add each game with a display name, the **absolute path of its actual `.exe` image**,
+and a launch path (`.exe`, `.bat` or `.cmd`). These can differ: for example,
+`C:\Games\Chunithm\bin\chusanApp.exe` and `C:\Games\Chunithm\Play.bat`.
+**Apply** hardware/profile settings before using the launch button. The game
+watcher matches complete image paths, not similarly named executables or only
+processes started by SliderShim. It polls every 500 ms, works for external
+launches, and expires its permission after one second if the watcher stops.
+When the last configured game exits, keyboard keys release. Launchers run without
+requesting elevation; existing batch scripts control their own startup behavior.
+No game configuration, lighting flags, mappings or service settings are rewritten.
+
+**Test keyboard output (10s)** temporarily enables real slider/air keyboard
+emission. It expires even with the UI hidden or disconnected; **Stop test**,
+hiding/closing the window, applying settings or quitting ends the test sooner.
+Stop test does not override a still-running configured game. Avoid testing with
+a password field, terminal or other unsafe focused application. A separate
+same-executable guardian remembers owned keys and releases them if the host
+process dies; output refuses to start if its guardian cannot initialize.
+This does not protect against a system-wide failure or an externally killed
+guardian, and SendInput/Interception failures are logged.
+
+For the current Pro Micro air-controller design, choose **Six-sensor vendor HID**
+only with replacement firmware that **does not enumerate or emit a USB keyboard**.
+The existing air firmware emits keys directly: app-only gating cannot suppress
+those keys. Selecting a mode is not a firmware update, and this work does not
+flash the controller. Firmware development is maintained in
+[Airslider-Ain1](https://github.com/CrispyButtermilkChickenSalad/Airslider-Ain1);
+do not substitute the legacy optional v0.6.4 keyboard sketch for this HID design.
+
+The HID interface is independent of CDC serial, so the game retains COM8 for
+air-tower lighting. Defaults are VID **9025** (`2341` hex), PID **32823**
+(`8037` hex), usage page **FF60**, usage **01**. A missing or ambiguous device
+stays disconnected; use an explicit USB serial number when multiple identical
+boards exist. No serial-air read, COM sharing, new HID driver or administrator
+permission is required. Invalid, disconnected or 250-ms-stale reports release
+all six air inputs without clearing slider input.
+
+The default air virtual keys in report-bit order are
+`191,190,222,186,221,219` (`/ . ' ; ] [` on the existing US layout), matching
+the prior Pro Micro firmware rather than the different Tasoller air order.
+They can be configured independently of the slider layout. Keep the game's
+already-working bindings unchanged; physical sensor height/order still needs
+acceptance testing after an approved flash.
+
+**Open Airslider** opens the configured existing Airslider executable as a
+separate launcher module. Its menu, diagnostics and UMIGURI lighting handoff
+remain in Airslider; they are not copied or silently replaced. Direct game
+buttons do not reproduce Airslider's UMIGURI settings journal: use the existing
+Airslider launch path when that handoff is needed.
+
+This is a **prerelease, not a physically accepted upgrade**. The earlier
+occasional stutter remains unresolved; no repeat tracing, live installation or
+game/hardware changes were made for this feature. See the
+[input/launcher wiki](https://github.com/CrispyButtermilkChickenSalad/slidershim/wiki/Gated-input-and-launchers)
+for the control interface and acceptance checklist.
 
 ### Extra Pointers
 

@@ -1,0 +1,139 @@
+# Gated input and launchers
+
+v0.6.5 adds default-off host keyboard emulation, configured-game detection,
+timed keyboard testing, game launch buttons and a separate vendor HID air reader.
+It is a prerelease. Physical validation and the prior stutter investigation are
+not complete; do not treat the v0.6.4 lighting acceptance as acceptance of this build.
+
+## Input and lighting ownership
+
+```text
+COM4 slider -> SliderShim -> gated keyboard -> game
+Vendor HID air reports -> SliderShim -> same gated keyboard -> game
+Game slider pipe -> SliderShim -> COM4 slider LEDs
+Game cabinet serial -> COM8 -> air tower LEDs
+```
+
+SliderShim does not open COM8 to read air sensors. The separate vendor HID
+interface requires new firmware without a keyboard descriptor. The currently
+installed USB-keyboard air firmware bypasses the app's gate; selecting HID mode
+does not suppress it or flash anything. See the firmware work in
+[Airslider-Ain1](https://github.com/CrispyButtermilkChickenSalad/Airslider-Ain1).
+The legacy optional v0.6.4 keyboard firmware is not a gated HID replacement.
+
+Preserve slider input settings, the existing LED pipe route and game cabinet
+serial output. Native keyboard devices, including the original Openithm mode,
+cannot be made default-off solely by this host gate. Gamepad behavior is unchanged.
+
+## Configuration and launch
+
+Under **Configured Games**, specify a name, the absolute actual game `.exe`
+image path, and the existing `.exe`/`.bat`/`.cmd` launch path. Save with **Apply**
+before launch. For example:
+
+```json
+{
+  "gameProfiles": [
+    {
+      "name": "Chunithm",
+      "executablePath": "C:\\Games\\Chunithm\\bin\\chusanApp.exe",
+      "launchPath": "C:\\Games\\Chunithm\\Play.bat"
+    }
+  ],
+  "airInputMode": "vendor-hid",
+  "airVendorId": 9025,
+  "airProductId": 32823,
+  "airSerialNumber": "",
+  "airKeyCodes": [191, 190, 222, 186, 221, 219],
+  "airsliderLauncherPath": "C:\\Tools\\Airslider.exe"
+}
+```
+
+These are example paths, not an installed configuration. Retain existing
+device/output/lighting settings when merging fields. Game lists default empty
+and air HID defaults off for old configurations.
+
+Keyboard emission is enabled only for a configured exact executable path or a
+deliberate ten-second test. The watcher detects externally started games too,
+polls every 500 ms, and expires after one second if it stops refreshing.
+Unqueryable processes do not qualify; no elevated monitoring is requested.
+Multiple configured games keep output enabled until the last one exits.
+
+**Open Airslider** runs the configured external launcher and preserves its own
+menu/diagnostics/lighting code. Use Airslider for its existing UMIGURI lighting
+journal and restoration; direct game buttons do not rewrite those settings.
+SliderShim does not change game configuration or automatically install hardware.
+
+## Testing and crash releases
+
+Use **Test keyboard output (10s)** only with a safe focused application. It emits
+real mapped keys, not a synthetic screenshot/test success. **Stop test** releases
+the test grant, but a still-running configured game continues to permit output.
+Hide, window close, Apply or Quit also stops testing. Tests are not saved or
+automatically renewed. Missing hardware remains missing.
+
+An out-of-process same-executable guardian receives snapshots of owned mapped
+keys before emission and releases them on parent pipe EOF, including host crash.
+The host refuses output if the guardian cannot start. A killed guardian or
+system-wide failure is outside that protection; transmission failures are logged.
+Air disconnect/invalid reports or a 250-ms reporting gap clear only the six air
+states, retaining the slider state.
+
+## Firmware/host report contract
+
+Application USB VID/PID defaults: `2341:8037`. Match usage page `FF60`, usage
+`01` as well; a bootloader ID or another Arduino keyboard is not this interface.
+An empty serial number is allowed only when exactly one matching interface exists.
+Multiple matches fail closed until a unique USB serial is selected.
+
+Reports are exactly `10 01 mask`: report ID `10`, protocol version `01`, then
+six sensor bits (bit 0 to bit 5; upper bits zero). Firmware sends complete
+unchanged reports periodically, approximately every 30 ms, without blocking CDC
+lighting when the endpoint is not ready. Bits follow pins `4,7,5,8,6,9`.
+Default mapped virtual keys are `/ . ' ; ] [`, preserving the old Pro Micro
+key order; the Tasoller layout's native air order is different. The game bindings
+are not altered. Report parsing/build checks do not prove physical enumeration.
+
+## Local control interface
+
+Named pipe: `\\.\pipe\slidershim_input_control`. It rejects remote clients, owns
+a unique first instance, and blocks keyboard permission if it cannot own control.
+Do not run two keyboard-emitting SliderShim instances.
+
+Each connection sends one newline-terminated JSON request, receives one
+newline-terminated response and closes. Requests are limited to 1024 bytes;
+connected clients have a 500-ms request timeout. No raw air data, keyboard events,
+COM commands or game launches are accepted through this interface.
+
+```json
+{"command":"status"}
+```
+
+The response contains `enabled`, `testing`, `gameActive`, `airConnected`, and
+`revision`. These are gate/report states, not proof of physical key delivery.
+
+```json
+{"command":"test","expectedRevision":123}
+{"command":"stop"}
+```
+
+Use the current status revision for test. Starting/stopping a test or replacing
+context advances revision; stale test requests return `error` and cannot undo
+Stop or re-enable a replaced context. Stop is unconditional and never starts a
+test. There is no heartbeat/automatic test renewal. Unsupported commands and
+invalid requests return/log errors.
+
+## Acceptance before activation
+
+Do not install or flash without approval, backups and a rollback image. Check:
+
+1. Existing keyboard-output config starts off without configured games.
+2. Deliberate testing works and expires; Stop, Hide, Apply and Quit release keys.
+3. Exact configured games enable output when launched inside or outside SliderShim;
+   similarly named executables elsewhere do not.
+4. Game exit/crash and host crash release held slider and air keys.
+5. All 32 slider positions and six air presses/releases preserve their bindings.
+6. COM8 remains available to the game; slider and both tower lighting stay correct.
+7. Air disconnect/stale reports release air without disturbing slider input.
+8. Existing Airslider menu/diagnostics and UMIGURI restoration remain available.
+9. Gameplay performance is acceptable; prior stutter is not considered resolved.
