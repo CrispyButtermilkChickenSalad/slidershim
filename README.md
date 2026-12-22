@@ -12,6 +12,8 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 
 ## Changelog
 
+- v0.6.8 (development build)
+  - Restore game/Test keyboard gating as an opt-in setting; existing configurations remain ungated.
 - v0.6.7 (this fork, experimental build)
   - Keep an existing Diva slider, keyboard output and air HID connection alive
     when only lighting settings change; stop the old lighting reader before replacement
@@ -95,6 +97,21 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 </details>
 
 ## Setup Instructions
+
+### Optional keyboard gate (development build)
+
+Enable **Gate keyboard output to configured games** and click **Apply** to
+restrict SliderShim-generated keyboard output to configured running games or a
+deliberate ten-second test. Add the absolute game executable under **Configured
+Games**. Stop test ends the test grant, but does not stop output while a
+configured game is running. Hiding the window, applying settings, or quitting
+ends the test; gate expiry releases host-generated keys. The gate does not
+affect native device keyboards, gamepad output, or lighting.
+
+The option defaults off for existing configurations: host-generated keys can
+reach any focused application until SliderShim quits. The checkbox also covers
+vendor-HID air input, not a controller's own USB keyboard. No firmware, port,
+polling, or key mapping changes are required.
 
 The tested v0.6.7 build is on
 [the feature branch](https://github.com/CrispyButtermilkChickenSalad/slidershim/tree/crispybuttermilkchickensalad-slider-and-air-lighting),

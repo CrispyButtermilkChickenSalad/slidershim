@@ -78,7 +78,7 @@ jobs:
           if ($process.ExitCode -ne 0) { throw "Guardian failed" }
           if ($process.StandardOutput.BaseStream.ReadByte() -ne 1) { throw "Guardian handshake missing" }
       - name: Package portable executable
-        run: Compress-Archive -Path src-tauri/target/release/slidershim.exe, src-tauri/README.txt, LICENSE.md, THIRD_PARTY_NOTICES.txt -DestinationPath slidershim-v0.6.7.zip
+        run: Compress-Archive -Path src-tauri/target/release/slidershim.exe, src-tauri/README.txt, LICENSE.md, THIRD_PARTY_NOTICES.txt -DestinationPath slidershim-v0.6.8.zip
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -86,7 +86,7 @@ jobs:
           if-no-files-found: error
           path: |
             src-tauri/target/release/bundle/msi/*.msi
-            slidershim-v0.6.7.zip
+            slidershim-v0.6.8.zip
       - name: Upload resolved application lockfile
         if: always()
         uses: actions/upload-artifact@v4

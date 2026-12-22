@@ -15,7 +15,7 @@ pub fn status(state: &SliderState) -> Value {
   let now = Instant::now();
   let gate = state.gate.lock().status(now);
   json!({
-    "enabled": gate.enabled, "testing": gate.testing, "gameActive": gate.game_active,
+    "enabled": gate.enabled, "gated": gate.gated, "testing": gate.testing, "gameActive": gate.game_active,
     "revision": gate.revision, "airConnected": state.external_air.lock().connected(now),
   })
 }
@@ -23,7 +23,13 @@ pub fn status(state: &SliderState) -> Value {
 fn apply_request(state: &SliderState, request: &Value) -> Result<(), &'static str> {
   match request.get("command").and_then(Value::as_str) {
     Some("status") => Ok(()),
-    Some("stop") | Some("test") => Err("Keyboard gating is removed; exit SliderShim to stop keyboard output"),
+    Some("stop") => { state.gate.lock().stop_test(); Ok(()) },
+    Some("test") => {
+      let expected = request.get("expectedRevision").and_then(Value::as_u64)
+        .ok_or("test requires expectedRevision from a fresh status response")?;
+      if state.gate.lock().start_test_if_revision(Instant::now(), expected) { Ok(()) }
+      else { Err("gating is off, revision is stale, or input control is unavailable") }
+    }
     _ => Err("unknown command"),
   }
 }
@@ -111,15 +117,23 @@ impl AsyncHaltableJob for InputControlJob {
 mod tests {
   use super::*;
   #[test]
-  fn legacy_test_and_stop_requests_cannot_control_ungated_output() {
+  fn test_requires_gating_and_fresh_revision() {
     let state = SliderState::new();
     let old = status(&state)["revision"].as_u64().unwrap();
     assert!(apply_request(&state, &json!({"command":"test","expectedRevision":old})).is_err());
     assert!(status(&state)["enabled"].as_bool().unwrap());
-    assert!(apply_request(&state, &json!({"command":"stop"})).is_err());
+    assert!(apply_request(&state, &json!({"command":"stop"})).is_ok());
     assert!(status(&state)["enabled"].as_bool().unwrap());
     assert!(apply_request(&state, &json!({"command":"test","expectedRevision":old})).is_err());
     assert!(apply_request(&state, &json!({"command":"test"})).is_err());
+    state.gate.lock().set_gated(true);
+    assert!(!status(&state)["enabled"].as_bool().unwrap());
+    let revision = status(&state)["revision"].as_u64().unwrap();
+    assert!(apply_request(&state, &json!({"command":"test","expectedRevision":revision})).is_ok());
+    assert!(status(&state)["testing"].as_bool().unwrap());
+    assert!(apply_request(&state, &json!({"command":"stop"})).is_ok());
+    assert!(!status(&state)["enabled"].as_bool().unwrap());
+    assert!(apply_request(&state, &json!({"command":"test","expectedRevision":revision})).is_err());
   }
 
   #[tokio::test]

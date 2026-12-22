@@ -1,5 +1,19 @@
 # Gated input and launchers
 
+## Optional gate (development build)
+
+Turn on **Gate keyboard output to configured games** and Apply to restrict
+host-generated slider and vendor-HID air keys to a configured running game or
+the ten-second Test. Configure the game's exact absolute executable path.
+Stopping a test does not disable a still-running configured game; hiding the
+window, Apply and Quit end the test. The gate cannot control a native USB
+keyboard or gamepad output. Lighting is independent.
+
+Existing configurations default to ungated output. When ungated, quit SliderShim
+to stop host-generated keys; they may reach any focused application. The option
+does not change firmware, ports, polling or mappings. The v0.6.7 and v0.6.5
+sections below describe historical versions.
+
 ## Current installed v0.6.7 status
 
 This is an experimental feature-branch build, not a new stable release.

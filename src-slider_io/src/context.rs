@@ -44,6 +44,7 @@ impl Context {
     info!("Lights config {:?}", config.lights_mode);
 
     let mut state = SliderState::new();
+    state.gate.lock().set_gated(config.keyboard_gated);
     state.use_external_air = config.air_hid;
     state.air_key_codes = config.air_key_codes;
     state.gate.lock().block();
@@ -186,6 +187,7 @@ impl Context {
   }
 
   pub async fn update_lighting(&mut self, next: Config) {
+    self.state.gate.lock().set_gated(next.keyboard_gated);
     if let Some(worker) = self.lights_worker.take() { worker.stop().await; }
     if let Some(worker) = self.lights_haltable_worker.take() { worker.stop().await; }
     self.timers.retain(|(name, _)| *name != "l");
