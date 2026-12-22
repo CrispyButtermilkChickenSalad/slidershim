@@ -14,7 +14,6 @@ pub struct GateStatus {
 }
 
 pub struct InputGate {
-  test_until: Option<Instant>,
   game_until: Option<Instant>,
   revision: u64,
   blocked: bool,
@@ -23,7 +22,6 @@ pub struct InputGate {
 impl Default for InputGate {
   fn default() -> Self {
     Self {
-      test_until: None,
       game_until: None,
       revision: REVISION.fetch_add(1, Ordering::Relaxed),
       blocked: false,
@@ -33,26 +31,11 @@ impl Default for InputGate {
 
 impl InputGate {
   pub fn status(&self, now: Instant) -> GateStatus {
-    let testing = !self.blocked && self.test_until.map_or(false, |end| now < end);
     let game_active = !self.blocked && self.game_until.map_or(false, |end| now < end);
-    GateStatus { enabled: testing || game_active, testing, game_active, revision: self.revision }
-  }
-
-  pub fn start_test(&mut self, now: Instant) {
-    if !self.blocked {
-      self.test_until = Some(now + Duration::from_secs(10));
-      self.revision = REVISION.fetch_add(1, Ordering::Relaxed);
-    }
-  }
-
-  pub fn start_test_if_revision(&mut self, now: Instant, expected: u64) -> bool {
-    if self.blocked || expected != self.revision { return false; }
-    self.start_test(now);
-    true
+    GateStatus { enabled: !self.blocked, testing: false, game_active, revision: self.revision }
   }
 
   pub fn stop_test(&mut self) {
-    self.test_until = None;
     self.revision = REVISION.fetch_add(1, Ordering::Relaxed);
   }
 
@@ -89,13 +72,12 @@ mod tests {
   use std::time::{Duration, Instant};
 
   #[test]
-  fn starts_disabled_and_tests_expire_without_ui_polling() {
+  fn keyboard_output_is_enabled_without_a_game_or_test() {
     let now = Instant::now();
-    let mut gate = InputGate::default();
-    assert!(!gate.status(now).enabled);
-    gate.start_test(now);
-    assert!(gate.status(now).testing);
-    assert!(!gate.status(now + Duration::from_secs(10)).enabled);
+    let gate = InputGate::default();
+    assert!(gate.status(now).enabled);
+    assert!(!gate.status(now).testing);
+    assert!(gate.status(now + Duration::from_secs(10)).enabled);
   }
 
   #[test]
@@ -104,22 +86,22 @@ mod tests {
     let mut gate = InputGate::default();
     gate.refresh_game(now, true);
     assert!(gate.status(now).game_active);
-    assert!(!gate.status(now + Duration::from_secs(2)).enabled);
+    assert!(!gate.status(now + Duration::from_secs(2)).game_active);
+    assert!(gate.status(now + Duration::from_secs(2)).enabled);
     gate.refresh_game(now, false);
-    assert!(!gate.status(now).enabled);
+    assert!(gate.status(now).enabled);
   }
 
   #[test]
-  fn stopping_a_test_does_not_disable_a_running_game() {
+  fn game_exit_and_context_clear_do_not_require_keyboard_permission() {
     let now = Instant::now();
     let mut gate = InputGate::default();
-    gate.start_test(now);
     gate.refresh_game(now, true);
     gate.stop_test();
     assert!(!gate.status(now).testing);
     assert!(gate.status(now).enabled);
     gate.clear();
-    assert!(!gate.status(now).enabled);
+    assert!(gate.status(now).enabled);
   }
 
   #[test]
@@ -131,18 +113,14 @@ mod tests {
   }
 
   #[test]
-  fn stale_test_requests_cannot_override_stop_or_context_replacement() {
+  fn faults_block_output_until_the_context_is_allowed_again() {
     let now = Instant::now();
     let mut gate = InputGate::default();
-    let revision = gate.status(now).revision;
-    assert!(gate.start_test_if_revision(now, revision));
+    gate.block();
+    gate.refresh_game(now, true);
     gate.stop_test();
-    assert!(!gate.start_test_if_revision(now, revision));
-    let mut replacement = InputGate::default();
-    assert!(!replacement.start_test_if_revision(now, revision));
-    replacement.block();
-    replacement.start_test(now);
-    replacement.refresh_game(now, true);
-    assert!(!replacement.status(now).enabled);
+    assert!(!gate.status(now).enabled);
+    gate.allow();
+    assert!(gate.status(now).enabled);
   }
 }

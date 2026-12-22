@@ -1,5 +1,21 @@
 # Gated input and launchers
 
+## v0.6.6: ungated keyboard output
+
+v0.6.6 removes the v0.6.5 game/Test requirement. Slider and vendor-HID air
+keyboard output are available without a game, with the UI hidden and after game
+exit. Quit SliderShim to stop output; do not touch controllers with an unsafe
+application focused. The air firmware, lighting routes, mappings and configured
+polling are unchanged. The key-release guardian and stale-air releases remain.
+
+The Test/Stop buttons are removed. Legacy pipe `test` and `stop` requests return
+an explicit error. `enabled` reports output availability rather than game
+permission; `gameActive` still reports game detection. Availability is not proof
+that the slider handshake or HID connection has succeeded.
+
+The following sections describe **v0.6.5 only**. Removing gating is not a
+confirmed fix for slider-note drops.
+
 v0.6.5 adds default-off host keyboard emulation, configured-game detection,
 timed keyboard testing, game launch buttons and a separate vendor HID air reader.
 It is a prerelease. Physical validation and the prior stutter investigation are

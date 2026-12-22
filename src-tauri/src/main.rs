@@ -38,16 +38,6 @@ fn quit_app<R: Runtime>(handle: &AppHandle<R>) {
 }
 
 #[tauri::command]
-fn start_keyboard_test(expected_revision: u64, manager: tauri::State<SharedManager>) -> Result<String, String> {
-  manager.lock().start_keyboard_test(expected_revision).map(|value| value.to_string())
-}
-
-#[tauri::command]
-fn stop_keyboard_test(manager: tauri::State<SharedManager>) {
-  manager.lock().stop_keyboard_test();
-}
-
-#[tauri::command]
 fn input_status(manager: tauri::State<SharedManager>) -> Result<String, String> {
   manager.lock().input_status().map(|value| value.to_string()).ok_or("Hardware context is not ready".into())
 }
@@ -131,7 +121,7 @@ fn main() {
     .manage(Arc::clone(&manager))
     .manage(Arc::clone(&config))
     .invoke_handler(tauri::generate_handler![
-      start_keyboard_test, stop_keyboard_test, input_status, apply_config, launch_game, launch_airslider
+      input_status, apply_config, launch_game, launch_airslider
     ])
     .system_tray(
       // System tray content
