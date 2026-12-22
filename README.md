@@ -14,7 +14,8 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 
 - v0.6.7 (this fork)
   - Keep an existing Diva slider, keyboard output and air HID connection alive
-    when only lighting settings change; stop the old lighting reader before replacement.
+    when only lighting settings change; stop the old lighting reader before replacement
+    and clear its leftover colors while waiting for the new source.
   - Reject a Serial lighting input configured to open the Diva slider's own COM port.
 - v0.6.6 (this fork)
   - Remove game/Test keyboard gating while retaining vendor-HID air input,

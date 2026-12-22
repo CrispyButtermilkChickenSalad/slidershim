@@ -189,6 +189,13 @@ impl Context {
     if let Some(worker) = self.lights_worker.take() { worker.stop().await; }
     if let Some(worker) = self.lights_haltable_worker.take() { worker.stop().await; }
     self.timers.retain(|(name, _)| *name != "l");
+    {
+      let mut lights = self.state.lights.lock();
+      lights.ground.fill(0);
+      lights.air_left.fill(0);
+      lights.air_right.fill(0);
+      lights.dirty = true;
+    }
     let (worker, haltable) = Self::start_lighting(&self.state, &next.lights_mode, &mut self.timers);
     self.lights_worker = worker;
     self.lights_haltable_worker = haltable;
@@ -262,11 +269,20 @@ mod tests {
     };
     assert!(context.can_update_lighting(&next));
     context.update_lighting(next).await;
+    {
+      let mut lights = state.lights.lock();
+      lights.ground.fill(123);
+      lights.air_left.fill(45);
+      lights.air_right.fill(67);
+    }
     next = config.clone();
     next.lights_mode = LightsMode::ChuniPipe;
     context.update_lighting(next).await;
     assert!(context.lights_worker.is_none());
     assert!(context.lights_haltable_worker.is_some());
+    assert_eq!(state.lights.lock().ground, [0; 93]);
+    assert_eq!(state.lights.lock().air_left, [0; 9]);
+    assert_eq!(state.lights.lock().air_right, [0; 9]);
     context.update_lighting(config).await;
     assert_eq!(drops.load(Ordering::SeqCst), 0);
     assert!(Arc::ptr_eq(&state.input, &context.state.input));

@@ -6,6 +6,8 @@ Applying only lighting settings replaces the lighting reader without restarting
 the Diva slider, keyboard output, air HID or game watcher. The old reader is
 stopped and joined before the replacement starts. Device/output/air changes still
 rebuild the context. This does not recover a previously incomplete handshake.
+The previous colors are cleared when changing sources, so a pipe waiting for the
+game does not leave reactive colors latched.
 
 Serial lighting and Chunithm Named Pipe lighting use different protocols. Serial
 opens its configured LED-input COM port, which must not be the slider's COM port.
