@@ -86,3 +86,21 @@ impl AsyncHaltableJob for GameWatchJob {
     self.state.gate.lock().clear();
   }
 }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  #[test]
+  fn detects_an_already_running_exact_image_not_another_path_with_the_same_name() {
+    let path = std::env::current_exe().unwrap();
+    let mut profile = GameProfile {
+      name: "Test process".into(),
+      executable_path: path.to_string_lossy().into_owned(),
+      launch_path: path.to_string_lossy().into_owned(),
+    };
+    assert!(game_running(&[profile.clone()]).unwrap());
+    profile.executable_path = path.parent().unwrap().join("Other")
+      .join(path.file_name().unwrap()).to_string_lossy().into_owned();
+    assert!(!game_running(&[profile]).unwrap());
+  }
+}

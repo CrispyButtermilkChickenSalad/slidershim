@@ -479,7 +479,10 @@ impl OutputHandler for KeyboardOutput {
 
   fn reset(&mut self) {
     self.next_keys.fill(false);
-    if !self.send() { error!("Failed to release keyboard output"); }
+    if !self.send() {
+      error!("Failed to release keyboard output; closing guardian for an independent release attempt");
+      self.guardian.take();
+    }
   }
 }
 

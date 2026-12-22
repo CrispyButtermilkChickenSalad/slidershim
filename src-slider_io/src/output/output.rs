@@ -167,6 +167,12 @@ mod tests {
     let count = events.lock().unwrap().len();
     job.tick().await;
     assert_eq!(events.lock().unwrap().len(), count);
+    state.gate.lock().refresh_game(Instant::now(), true);
+    job.tick().await;
+    assert!(events.lock().unwrap().last().unwrap()[0]);
+    state.gate.lock().refresh_game(Instant::now(), false);
+    job.tick().await;
+    assert!(events.lock().unwrap().last().unwrap().iter().all(|value| !*value));
   }
 }
 

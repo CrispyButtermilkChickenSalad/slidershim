@@ -127,4 +127,25 @@ mod tests {
     assert!(apply_request(&state, &json!({"command":"test","expectedRevision":old})).is_err());
     assert!(apply_request(&state, &json!({"command":"test"})).is_err());
   }
+
+  #[tokio::test]
+  async fn named_pipe_client_receives_the_test_revision_and_status() {
+    use tokio::net::windows::named_pipe::ClientOptions;
+    let name = format!(r"\\.\pipe\slidershim-control-test-{}", std::process::id());
+    let mut server = ServerOptions::new().first_pipe_instance(true).create(&name).unwrap();
+    let mut client = ClientOptions::new().read(true).write(true).open(&name).unwrap();
+    server.connect().await.unwrap();
+    let state = SliderState::new();
+    let revision = status(&state)["revision"].as_u64().unwrap();
+    let job = InputControlJob::new(&state);
+    let task = tokio::spawn(async move { job.connection(&mut server).await });
+    let request = format!("{{\"command\":\"test\",\"expectedRevision\":{}}}\n", revision);
+    client.write_all(request.as_bytes()).await.unwrap();
+    let mut response = vec![];
+    timeout(Duration::from_secs(2), client.read_to_end(&mut response)).await.unwrap().unwrap();
+    task.await.unwrap().unwrap();
+    let response: Value = serde_json::from_slice(&response).unwrap();
+    assert_eq!(response["testing"], true);
+    assert!(response["revision"].as_u64().unwrap() > revision);
+  }
 }
