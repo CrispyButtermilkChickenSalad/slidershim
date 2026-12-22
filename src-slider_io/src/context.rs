@@ -250,7 +250,7 @@ mod tests {
     let drops = Arc::new(AtomicUsize::new(0));
     let config = Config {
       raw: "{}".into(), device_mode: DeviceMode::DivaSlider { port: "COM4".into(), brightness: 63 },
-      output_mode: OutputMode::None, lights_mode: LightsMode::None, games: vec![],
+      output_mode: OutputMode::None, lights_mode: LightsMode::None, games: vec![], keyboard_gated: false,
       air_hid: true, air_vendor_id: 0x2341, air_product_id: 0x8037,
       air_serial: String::new(), air_key_codes: [190,191,186,222,219,221],
       airslider_launcher: String::new(),
@@ -270,7 +270,9 @@ mod tests {
       sensitivity: 20, color: crate::lighting::config::ColorScheme::default(),
     };
     assert!(context.can_update_lighting(&next));
+    next.keyboard_gated = true;
     context.update_lighting(next).await;
+    assert!(state.gate.lock().status(Instant::now()).gated);
     {
       let mut lights = state.lights.lock();
       lights.ground.fill(123);

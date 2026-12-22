@@ -211,11 +211,11 @@ impl Config {
               && valid_launch_path(&game.launch_path)) => games,
           _ => { warn!("Game profiles require names and absolute executable/launch paths"); return None; }
         },
-        keyboard_gated: match v.get("keyboardGated") {
-          None => false,
-          Some(Value::Bool(value)) => *value,
-          Some(_) => { warn!("keyboardGated must be a boolean"); return None; }
-        },
+      },
+      keyboard_gated: match v.get("keyboardGated") {
+        None => false,
+        Some(Value::Bool(value)) => *value,
+        Some(_) => { warn!("keyboardGated must be a boolean"); return None; }
       },
       air_hid: match v.get("airInputMode").and_then(Value::as_str).unwrap_or("none") {
         "none" => false,
