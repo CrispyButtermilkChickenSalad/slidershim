@@ -14,6 +14,7 @@ pub struct Config {
   pub output_mode: OutputMode,
   pub lights_mode: LightsMode,
   pub games: Vec<GameProfile>,
+  pub keyboard_gated: bool,
   pub air_hid: bool,
   pub air_vendor_id: u16,
   pub air_product_id: u16,
@@ -90,6 +91,22 @@ mod tests {
     value["ledMode"] = "chuni-pipe".into();
     value["ledSerialPort"] = "COM4".into();
     assert!(Config::from_str(&value.to_string()).is_some());
+  }
+
+  #[test]
+  fn gate_defaults_on_preserves_explicit_choice_and_diva_connection() {
+    let mut value: Value = serde_json::from_str(&Config::default().raw).unwrap();
+    value["deviceMode"] = "diva".into();
+    let original = Config::from_str(&value.to_string()).unwrap();
+    assert!(original.keyboard_gated);
+    value["keyboardGated"] = false.into();
+    let ungated = Config::from_str(&value.to_string()).unwrap();
+    assert!(!ungated.keyboard_gated);
+    assert!(original.can_update_lighting(&ungated));
+    value["keyboardGated"] = true.into();
+    assert!(Config::from_str(&value.to_string()).unwrap().keyboard_gated);
+    value["keyboardGated"] = "true".into();
+    assert!(Config::from_str(&value.to_string()).is_none());
   }
 
   fn openithm_config() -> Value {
@@ -196,6 +213,11 @@ impl Config {
               && valid_launch_path(&game.launch_path)) => games,
           _ => { warn!("Game profiles require names and absolute executable/launch paths"); return None; }
         },
+      },
+      keyboard_gated: match v.get("keyboardGated") {
+        None => true,
+        Some(Value::Bool(value)) => *value,
+        Some(_) => { warn!("keyboardGated must be a boolean"); return None; }
       },
       air_hid: match v.get("airInputMode").and_then(Value::as_str).unwrap_or("none") {
         "none" => false,

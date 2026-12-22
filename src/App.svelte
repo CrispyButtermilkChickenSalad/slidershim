@@ -19,6 +19,7 @@
   let brokenithmPort = 1606;
   let keyboardSensitivity = 20;
   let keyboardDirectInput = false;
+  let keyboardGated = true;
   let outputPolling = "100";
   let outputWebsocketUrl = "http://localhost:3000";
   let ledFaster = false;
@@ -40,7 +41,7 @@
   let gameProfiles: GameProfile[] = [];
   let originalConfig: Record<string, unknown> = {};
   type InputStatus = {
-    enabled: boolean; testing: boolean; gameActive: boolean; airConnected: boolean; revision: number;
+    enabled: boolean; gated: boolean; testing: boolean; gameActive: boolean; airConnected: boolean; revision: number;
   };
   let inputStatus: InputStatus | null = null;
   let actionError = "";
@@ -103,6 +104,7 @@
       brokenithmPort = payload.brokenithmPort || 1606;
       keyboardSensitivity = payload.keyboardSensitivity || 20;
       keyboardDirectInput = payload.keyboardDirectInput || false;
+      keyboardGated = payload.keyboardGated !== false;
       outputPolling = payload.outputPolling || "100";
       outputWebsocketUrl =
         payload.outputWebsocketUrl || "http://localhost:3000/";
@@ -170,6 +172,7 @@
         brokenithmPort,
         keyboardSensitivity,
         keyboardDirectInput,
+        keyboardGated,
         outputPolling,
         outputWebsocketUrl,
         ledFaster,
@@ -260,15 +263,22 @@
     <div class="row">
       <div class="label">Keyboard Output</div>
       <div class="input">
-        <strong>{outputMode.slice(0, 2) !== "kb" ? "Not selected" : inputStatus?.enabled ? "Always on" : "Unavailable"}</strong>
+        <label><input type="checkbox" bind:checked={keyboardGated} on:change={markDirty} /> Gate keyboard output to configured games</label>
+        <strong>{outputMode.slice(0, 2) !== "kb" ? "Not selected" : !inputStatus ? "Unavailable" : inputStatus.gated ? (inputStatus.testing ? "Testing (10 seconds)" : inputStatus.enabled ? "Configured game running" : "Off") : inputStatus.enabled ? "Always on" : "Unavailable"}</strong>
+        {#if inputStatus?.gated}
+          <button disabled={dirty || actionBusy || outputMode.slice(0, 2) !== "kb"}
+            on:click={() => runAction("start_keyboard_test", { expectedRevision: inputStatus?.revision })}>Test keyboard output (10s)</button>
+          <button disabled={actionBusy} on:click={() => runAction("stop_keyboard_test")}>Stop test</button>
+        {/if}
       </div>
     </div>
     <div class="row">
       <div class="label" />
       <div class="input comment">
-        Keyboard emulation does not require a game or Test grant. Slider and air keys
-        can reach any focused application, including when this window is hidden.
-        Quit SliderShim to stop output and release its keys.
+        Apply changes to the gate. When enabled, a configured game or timed test permits
+        host-generated keys; test emits real keys and stops when the window is hidden.
+        When disabled, keys can reach any focused application even when hidden; quit
+        SliderShim to stop them. Native device keyboards bypass this setting.
       </div>
     </div>
     {#if actionError || statusError}
@@ -297,7 +307,7 @@
       </div></div>
       <div class="row"><div class="label" /><div class="input comment">
         {inputStatus?.airConnected ? "Air reports connected." : "No current air reports."}
-        COM8 stays owned by the game for lighting. This mode never opens a serial port;
+        The game's tower serial port stays owned by the game. This mode never opens a serial port;
         it needs firmware that sends vendor HID reports instead of keyboard keys.
         Stale/disconnected reports release all six sensors.
       </div></div>

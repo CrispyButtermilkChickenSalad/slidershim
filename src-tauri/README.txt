@@ -67,3 +67,7 @@ v0.6.6 restores ungated host keyboard output while retaining vendor-HID air inpu
 No game or Test grant is required. Quit SliderShim to stop output; controllers
 can emit keys to any focused application. Air firmware and lighting routes are
 unchanged. The independent key-release guardian remains.
+
+Development build: keyboard gating is enabled by default and may be changed in the UI.
+It limits host-generated keys to configured running games or a timed test.
+An explicit saved off setting is preserved. Native USB keyboards and lighting are unaffected.

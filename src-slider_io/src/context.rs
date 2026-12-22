@@ -44,6 +44,7 @@ impl Context {
     info!("Lights config {:?}", config.lights_mode);
 
     let mut state = SliderState::new();
+    state.gate.lock().set_gated(config.keyboard_gated);
     state.use_external_air = config.air_hid;
     state.air_key_codes = config.air_key_codes;
     state.gate.lock().block();
@@ -186,6 +187,7 @@ impl Context {
   }
 
   pub async fn update_lighting(&mut self, next: Config) {
+    self.state.gate.lock().set_gated(next.keyboard_gated);
     if let Some(worker) = self.lights_worker.take() { worker.stop().await; }
     if let Some(worker) = self.lights_haltable_worker.take() { worker.stop().await; }
     self.timers.retain(|(name, _)| *name != "l");
@@ -242,13 +244,14 @@ mod tests {
   #[tokio::test]
   async fn lighting_switch_keeps_slider_air_state_and_workers_alive() {
     let state = SliderState::new();
+    state.gate.lock().set_gated(false);
     state.input.lock().ground[0] = 255;
     let received = Instant::now();
     state.external_air.lock().update([1; 6], received);
     let drops = Arc::new(AtomicUsize::new(0));
     let config = Config {
       raw: "{}".into(), device_mode: DeviceMode::DivaSlider { port: "COM4".into(), brightness: 63 },
-      output_mode: OutputMode::None, lights_mode: LightsMode::None, games: vec![],
+      output_mode: OutputMode::None, lights_mode: LightsMode::None, games: vec![], keyboard_gated: false,
       air_hid: true, air_vendor_id: 0x2341, air_product_id: 0x8037,
       air_serial: String::new(), air_key_codes: [190,191,186,222,219,221],
       airslider_launcher: String::new(),
@@ -268,7 +271,9 @@ mod tests {
       sensitivity: 20, color: crate::lighting::config::ColorScheme::default(),
     };
     assert!(context.can_update_lighting(&next));
+    next.keyboard_gated = true;
     context.update_lighting(next).await;
+    assert!(state.gate.lock().status(Instant::now()).gated);
     {
       let mut lights = state.lights.lock();
       lights.ground.fill(123);

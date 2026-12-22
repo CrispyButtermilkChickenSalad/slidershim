@@ -12,6 +12,10 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 
 ## Changelog
 
+- v0.6.9 (development build)
+  - Default the optional keyboard gate on when no setting is saved; preserve explicit off settings.
+- v0.6.8 (development build)
+  - Restore game/Test keyboard gating as an opt-in setting; existing configurations remain ungated.
 - v0.6.7 (this fork, experimental build)
   - Keep an existing Diva slider, keyboard output and air HID connection alive
     when only lighting settings change; stop the old lighting reader before replacement
@@ -96,25 +100,41 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 
 ## Setup Instructions
 
+### Optional keyboard gate (development build)
+
+**Gate keyboard output to configured games** defaults on when no preference has
+been saved, including in older configurations. An explicit saved off setting is
+preserved. When on, the gate restricts SliderShim-generated keyboard output to configured running games or a
+deliberate ten-second test. Add the absolute game executable under **Configured
+Games**. Stop test ends the test grant, but does not stop output while a
+configured game is running. Hiding the window, applying settings, or quitting
+ends the test; gate expiry releases host-generated keys. The gate does not
+affect native device keyboards, gamepad output, or lighting.
+
+When switched off and applied, host-generated keys can reach any focused
+application until SliderShim quits. The checkbox also covers
+vendor-HID air input, not a controller's own USB keyboard. No firmware, port,
+polling, or key mapping changes are required.
+
 The tested v0.6.7 build is on
 [the feature branch](https://github.com/CrispyButtermilkChickenSalad/slidershim/tree/crispybuttermilkchickensalad-slider-and-air-lighting),
 not a new stable release. The hardware owner confirmed that changing Reactive 16
 to Chunithm Named Pipe clears the previous colors and preserves slider input
-preview. Startup handshake stalls and random gameplay slider-note drops remain
-unresolved; this check does not establish a fix for either. See the
+preview. The owner reports that slider delay is fixed and v0.6.8 works with
+X-VERSE-X. Previously observed startup handshake stalls have not been diagnosed.
+See the
 [current wiki guidance](https://github.com/CrispyButtermilkChickenSalad/slidershim/wiki/Gated-input-and-launchers).
 
 1. [Download this fork here](https://github.com/CrispyButtermilkChickenSalad/slidershim/releases)
 2. Run the msi installer (recommended for first run) or extract zip to any location you like.
 3. Run `slidershim.exe`.
 4. Pick your input device, output method and preferred lighting.
-5. Click **Apply**. In v0.6.6 keyboard output is available immediately, without
-   a running game or a Test grant. Avoid touching the controllers with an unsafe
-   application focused.
+5. Click **Apply**. When the gate is enabled, keyboard output requires a
+   configured running game or a Test grant.
 6. Optionally add executable and launcher paths under **Configured Games**.
    Quit SliderShim to stop its keyboard output.
 
-### Gated keyboard input, air capture and launchers
+### Historical v0.6.5/v0.6.6 behavior, air capture and launchers
 
 **v0.6.6 removes the gating described below for v0.6.5.** Slider and vendor-HID
 air keyboard output remain available before launch, after game exit and with the

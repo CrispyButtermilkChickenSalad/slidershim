@@ -145,6 +145,7 @@ mod tests {
   #[tokio::test]
   async fn ungated_slider_and_air_emit_without_a_game_but_faults_release_keys() {
     let mut state = SliderState::new();
+    state.gate.lock().set_gated(false);
     state.use_external_air = true;
     state.input.lock().ground[0] = 255;
     state.external_air.lock().update([1; 6], Instant::now());
@@ -176,6 +177,31 @@ mod tests {
     state.gate.lock().allow();
     job.tick().await;
     assert!(events.lock().unwrap().last().unwrap()[0]);
+  }
+
+  #[tokio::test]
+  async fn switching_gate_releases_held_slider_and_air_until_game_is_active() {
+    let mut state = SliderState::new();
+    state.gate.lock().set_gated(false);
+    state.use_external_air = true;
+    state.input.lock().ground[0] = 255;
+    state.external_air.lock().update([1; 6], Instant::now());
+    let events = Arc::new(Mutex::new(vec![]));
+    let mode = OutputMode::Keyboard { layout: KeyboardLayout::Tasoller,
+      polling: PollingRate::Hundred, sensitivity: 20, direct_input: false };
+    let mut job = OutputJob::new(&state, &mode);
+    job.timer = interval(Duration::from_millis(1));
+    job.handler = Some(Box::new(Recorder(events.clone())));
+    job.sensitivity = 20;
+    job.tick().await;
+    state.gate.lock().set_gated(true);
+    job.tick().await;
+    assert!(events.lock().unwrap().last().unwrap().iter().all(|value| !*value));
+    state.gate.lock().refresh_game(Instant::now(), true);
+    job.tick().await;
+    let recorded = events.lock().unwrap();
+    assert!(recorded.last().unwrap()[0]);
+    assert!(recorded.last().unwrap()[32..38].iter().all(|value| *value));
   }
 }
 
