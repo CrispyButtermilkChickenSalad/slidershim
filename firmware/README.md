@@ -52,7 +52,8 @@ EEPROM write, calibration or controller-input remapping.
 
 Arduino AVR Boards: <https://github.com/arduino/ArduinoCore-avr> (core LGPL-2.1;
 individual bundled files have their own notices). Keyboard:
-<https://github.com/arduino-libraries/Keyboard> (LGPL-2.1). FastLED:
+<https://github.com/arduino-libraries/Keyboard> (the installed 1.0.7 package
+includes an LGPL-3.0 license; source files retain their individual notices). FastLED:
 <https://github.com/FastLED/FastLED> (MIT, with per-file notices).
 Preserve dependency notices and supply corresponding dependency source and
 relinkable build objects when redistributing a linked firmware binary. The build

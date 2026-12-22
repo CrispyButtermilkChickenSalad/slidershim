@@ -113,7 +113,7 @@ LED output implementation.
 Keep the working cabinet/air route, and send slider lighting through the pipe:
 
 ```ini
-; Merge only these LED options into your existing [chuniio] section.
+; Merge only these LED options into your existing [led] section.
 cabLedOutputSerial=1
 cabLedOutputPipe=0
 controllerLedOutputSerial=0

@@ -25,7 +25,7 @@ when the player is not using the controller. Back up the current executable and
 configuration first. Keep the working slider serial port, brightness, device
 mode and output layout; select **Chunithm Named Pipe**, then **Apply**.
 
-In the existing hook's `[chuniio]` configuration, keep cabinet serial enabled
+In the existing hook's `[led]` configuration, keep cabinet serial enabled
 and its actual working air-controller port/baud. Enable
 `controllerLedOutputPipe=1`, keep `controllerLedOutputSerial=0`, and keep
 `cabLedOutputPipe=0` for the separate-serial-air arrangement. Do not alter the
