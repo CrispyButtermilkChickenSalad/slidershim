@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PollingRate {
   Sixty,
   Hundred,
@@ -9,7 +9,7 @@ pub enum PollingRate {
   Thousand,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum KeyboardLayout {
   Tasoller,
   Yuancon,
@@ -22,19 +22,19 @@ pub enum KeyboardLayout {
   Neardayo,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum GamepadLayout {
   Voltex,
   Neardayo,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum HoriLayout {
   Full,
   SliderOnly,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum OutputMode {
   None,
   Keyboard {

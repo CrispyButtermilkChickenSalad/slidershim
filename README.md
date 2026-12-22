@@ -12,6 +12,10 @@ Software adapter for various Chunithm slider controllers with a built-in Brokeni
 
 ## Changelog
 
+- v0.6.7 (this fork)
+  - Keep an existing Diva slider, keyboard output and air HID connection alive
+    when only lighting settings change; stop the old lighting reader before replacement.
+  - Reject a Serial lighting input configured to open the Diva slider's own COM port.
 - v0.6.6 (this fork)
   - Remove game/Test keyboard gating while retaining vendor-HID air input,
     synchronized lighting, launchers and the independent key-release guardian.
@@ -176,6 +180,13 @@ for the control interface and acceptance checklist.
 
 ### Extra Pointers
 
+- With a Diva slider, applying only lighting changes in v0.6.7 does not restart
+  its serial handshake or keyboard/air workers. Changing device, output or air
+  settings still rebuilds the hardware context. This preserves a working
+  connection; it does not repair a handshake that was already stalled.
+- **Serial** expects the legacy serial LED-input format and opens its configured
+  port. **Chunithm Named Pipe** reads `\\.\pipe\chuni_led`; use it for separately
+  routed game slider lighting. The game retains the tower serial port.
 - Less resources are used when the configuration window is hidden.
 - Un-hide the configuration window from the system tray.
 - For gamepad output, you will need to install [ViGEmBus](https://github.com/ViGEm/ViGEmBus/releases/latest) for it to work.

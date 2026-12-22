@@ -1,5 +1,17 @@
 # Gated input and launchers
 
+## v0.6.7: lighting changes preserve a working Diva connection
+
+Applying only lighting settings replaces the lighting reader without restarting
+the Diva slider, keyboard output, air HID or game watcher. The old reader is
+stopped and joined before the replacement starts. Device/output/air changes still
+rebuild the context. This does not recover a previously incomplete handshake.
+
+Serial lighting and Chunithm Named Pipe lighting use different protocols. Serial
+opens its configured LED-input COM port, which must not be the slider's COM port.
+Chunithm Named Pipe reads `\\.\pipe\chuni_led`; tower serial lighting stays with
+the game. Firmware and keyboard mappings are unchanged.
+
 ## v0.6.6: ungated keyboard output
 
 v0.6.6 removes the v0.6.5 game/Test requirement. Slider and vendor-HID air
